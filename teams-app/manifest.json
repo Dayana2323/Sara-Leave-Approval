@@ -1,0 +1,48 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.17/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.17",
+  "version": "1.0.4",
+  "id": "4a0a0a25-f71c-41ae-b2a1-46b9843c0860",
+  "developer": {
+    "name": "GOAI SOLUTIONS PVT LTD",
+    "websiteUrl": "https://goai.solutions",
+    "privacyUrl": "https://goai.solutions/privacy",
+    "termsOfUseUrl": "https://goai.solutions/terms"
+  },
+  "name": { "short": "Sara", "full": "Sara - Leave Assistant" },
+  "description": {
+    "short": "Apply or cancel leave in Zoho People from Teams.",
+    "full": "Message Sara to apply or cancel leave in Zoho People. Requests go to your reporting manager for approval."
+  },
+
+  "icons": { "color": "color.png", "outline": "outline.png" },
+  "accentColor": "#0A1020",
+  "bots": [
+    {
+      "botId": "4a0a0a25-f71c-41ae-b2a1-46b9843c0860",
+      "scopes": ["personal", "team", "groupChat"],
+      "supportsFiles": false,
+      "isNotificationOnly": false,
+      "commandLists": [
+        {
+          "scopes": ["personal", "team", "groupChat"],
+          "commands": [
+            { "title": "apply leave", "description": "e.g. apply casual leave on 19 October" },
+            { "title": "casual leave", "description": "e.g. casual leave on 16 and 17 November" },
+            { "title": "sick leave", "description": "e.g. sick leave tomorrow" },
+            { "title": "half day leave", "description": "e.g. casual leave tomorrow, first half" },
+            { "title": "privilege leave", "description": "e.g. privilege leave next Monday to Wednesday" },
+            { "title": "leave types", "description": "Show my leave types and balances" },
+            { "title": "leave balance", "description": "Ask about remaining leave balance" },
+            { "title": "my leaves", "description": "Show my pending or approved leave requests" },
+            { "title": "cancel leave", "description": "e.g. cancel my leave on 20 December" },
+            { "title": "help", "description": "Show how to ask Sara for leave" }
+          ]
+        }
+      ]
+    }
+  ],
+  "permissions": ["identity"],
+  "validDomains": [],
+  "supportsChannelFeatures": "tier1"
+}

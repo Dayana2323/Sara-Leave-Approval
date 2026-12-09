@@ -1,0 +1,6 @@
+{
+  "name": "sara-zoho-leave-skill",
+  "private": true,
+  "type": "module",
+  "description": "CLI skill for Sara OpenClaw — Graph identity + Zoho People leave"
+}

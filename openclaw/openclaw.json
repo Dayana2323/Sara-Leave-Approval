@@ -1,0 +1,93 @@
+{
+  "gateway": {
+    "mode": "local",
+    "port": 18790,
+    "bind": "lan",
+    "auth": {
+      "mode": "token",
+      "token": "${OPENCLAW_GATEWAY_TOKEN}"
+    }
+  },
+  "plugins": {
+    "entries": {
+      "msteams": {
+        "enabled": true
+      },
+      "openrouter": {
+        "enabled": true
+      }
+    }
+  },
+  "agents": {
+    "defaults": {
+      "model": "openrouter/openai/gpt-4o-mini",
+      "params": {
+        "maxTokens": 4000
+      }
+    },
+    "entries": {
+      "main": {
+        "name": "Sara",
+        "workspace": "./workspace",
+        "identity": {
+          "name": "Sara",
+          "theme": "Leave Assistant",
+          "emoji": "🗓️"
+        },
+        "model": "openrouter/openai/gpt-4o-mini"
+      }
+    }
+  },
+  "auth": {
+    "profiles": {
+      "openrouter:manual": {
+        "provider": "openrouter",
+        "mode": "api_key"
+      }
+    }
+  },
+  "channels": {
+    "msteams": {
+      "enabled": true,
+      "appId": "4a0a0a25-f71c-41ae-b2a1-46b9843c0860",
+      "appPassword": "${MSTEAMS_APP_PASSWORD}",
+      "tenantId": "${MSTEAMS_TENANT_ID}",
+      "legacyWebhook": {
+        "port": 3979,
+        "host": "0.0.0.0"
+      },
+      "webhook": {
+        "path": "/api/messages"
+      },
+      "dmPolicy": "open",
+      "groupPolicy": "open",
+      "streaming": {
+        "mode": "off"
+      },
+      "allowFrom": [
+        "*"
+      ]
+    }
+  },
+  "bindings": [
+    {
+      "match": {
+        "channel": "msteams"
+      },
+      "agentId": "main"
+    }
+  ],
+  "models": {
+    "providers": {
+      "openrouter": {
+        "maxTokens": 4000,
+        "models": [
+          {
+            "id": "openai/gpt-4o-mini",
+            "name": "GPT-4o mini"
+          }
+        ]
+      }
+    }
+  }
+}

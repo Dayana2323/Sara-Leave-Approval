@@ -1,0 +1,117 @@
+# Sara — Leave Assistant Deployment (OpenClaw / Pari-style)
+
+Sara is an OpenClaw agent for **Microsoft Teams** that applies leave in **Zoho People**.  
+Manager approval stays in Zoho. Sara always asks **yes/no** before submitting.
+
+This folder mirrors Pari’s OpenClaw hosting shape (gateway + Teams webhook + workspace + skill), **not** Pari’s PACA card rules.
+
+---
+
+## Package contents
+
+```
+openclaw/
+├── .env.example
+├── openclaw.json
+├── Dockerfile
+├── docker-compose.yml
+├── systemd/sara.service
+├── DEPLOYMENT_GUIDE.md
+└── workspace/
+    ├── AGENTS.md
+    ├── SOUL.md
+    ├── IDENTITY.md
+    ├── USER.md
+    └── skills/zoho-leave/
+        ├── SKILL.md
+        ├── package.json
+        └── leave_tool.js
+```
+
+---
+
+## Ports
+
+| Port | Role |
+|------|------|
+| **3979** | Public Teams webhook (`/api/messages`) — needs HTTPS in front |
+| **18790** | OpenClaw gateway (internal) |
+
+Outgoing: OpenRouter, Zoho (`accounts.*` + `people.*`), Microsoft login + Graph + Teams.
+
+---
+
+## Quick start (laptop)
+
+```bash
+cd openclaw
+cp .env.example .env
+# Fill MSTEAMS_*, ZOHO_*, OPENROUTER_API_KEY, OPENCLAW_GATEWAY_TOKEN
+```
+
+Reuse Zoho keys from the parent `sara-leave-bot/.env`. Map old names:
+
+| Old Sara `.env` | OpenClaw `.env` |
+|-----------------|-----------------|
+| `clientId` | `MSTEAMS_APP_ID` |
+| `clientSecret` | `MSTEAMS_APP_PASSWORD` |
+| `tenantId` | `MSTEAMS_TENANT_ID` |
+
+Safe Zoho check from the **parent** folder (applies nothing):
+
+```bash
+cd ..
+npm run check-zoho -- your.email@company.com
+```
+
+Skill smoke test (after `.env` is filled):
+
+```bash
+cd openclaw
+set -a && source .env && set +a
+node workspace/skills/zoho-leave/leave_tool.js help
+# node workspace/skills/zoho-leave/leave_tool.js find-employee --email you@company.com
+```
+
+Docker (like Pari):
+
+```bash
+# OpenClaw requires private perms on credential/state dirs
+chmod 700 data/client data/state data/agents
+
+docker compose up -d --build
+docker compose logs -f
+```
+
+`docker-compose.yml` mounts only `data/state`, `data/logs`, `data/agents`, and `data/client` — not all of `data/` — so the OpenClaw CLI under `/root/.openclaw/bin` is not overwritten (`MODULE_NOT_FOUND` if you mount the whole folder).
+
+Point **Teams Developer Portal** (not Azure Bot) at a tunnel/HTTPS URL:
+
+`https://YOUR-HOST/api/messages` → container port **3979**.
+
+In [dev.teams.microsoft.com](https://dev.teams.microsoft.com/) → Sara app → **Configure → Bot → Bot endpoint address** → Save.
+
+---
+
+## Production (Docker or VM)
+
+Same idea as Pari:
+
+1. Copy `openclaw/` to the server (e.g. `/opt/sara`).
+2. Real `.env` on the server only.
+3. `docker compose up -d --build` **or** install OpenClaw + use `systemd/sara.service`.
+4. Stable HTTPS (Cloudflare Tunnel to `localhost:3979` is fine).
+5. Teams Developer Portal → Sara → **Configure → Bot** → Bot endpoint address = `https://sara.yourcompany.com/api/messages` → Save.
+6. Prove in Teams: `help`, then a leave request → yes → Zoho shows **Pending**.
+
+Do **not** create or rely on an Azure Bot resource for the messaging URL — same as Pari.
+
+---
+
+## What not to copy from Pari
+
+- PACA API keys, card create/update/move commands, or “create immediately” habits.
+- Pari’s Teams App ID / tenant IDs.
+- Hardcoded teammate conversation directories.
+
+Sara must **preview + confirm** before `apply-leave`.

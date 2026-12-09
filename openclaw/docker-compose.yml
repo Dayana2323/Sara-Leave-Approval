@@ -1,0 +1,19 @@
+services:
+  sara-agent:
+    build: .
+    container_name: sara-teams-agent
+    restart: always
+    env_file:
+      - .env
+    ports:
+      - "18790:18790"
+      - "3979:3979"
+    volumes:
+      # Do NOT mount ./data over all of /root/.openclaw — that hides the
+      # OpenClaw CLI installed at /root/.openclaw/bin and causes MODULE_NOT_FOUND.
+      - ./workspace:/app/workspace
+      - ./openclaw.json:/app/openclaw.json:ro
+      - ./data/state:/root/.openclaw/state
+      - ./data/logs:/root/.openclaw/logs
+      - ./data/agents:/root/.openclaw/agents
+      - ./data/client:/root/.openclaw/client

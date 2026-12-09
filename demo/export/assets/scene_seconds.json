@@ -1,0 +1,11 @@
+{
+  "intro": 10.0,
+  "employeeBeforeSend": 5.0,
+  "afterSend": 12.0,
+  "afterConfirm": 8.0,
+  "showConversation": 10.0,
+  "managerBeforeApprove": 6.0,
+  "afterApprove": 3.0,
+  "employeeNotify": 8.986,
+  "zoho": 5.074
+}

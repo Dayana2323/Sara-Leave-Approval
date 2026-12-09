@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Leave Approval AI Agent — Simulated Demo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Segoe+UI:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Introductory interface (shown first) -->
+  <section class="intro" id="introScreen" aria-label="Agent introduction">
+    <div class="intro-bg" aria-hidden="true"></div>
+    <div class="intro-card">
+      <div class="intro-badge">Simulated product demonstration</div>
+      <div class="intro-hero">
+        <div class="intro-avatar" aria-hidden="true">SA</div>
+        <div>
+          <p class="intro-eyebrow">About 2-minute walkthrough · Purpose, usage, and outcome</p>
+          <h1>Sara — Leave Approval AI Agent</h1>
+          <p class="intro-lead">
+            <strong>Purpose:</strong> make leave requests easy. Employees chat in Microsoft Teams using normal sentences —
+            no long HR forms. <strong>Usage:</strong> Sara understands the leave type and dates, confirms before submitting,
+            and sends the request to the manager. <strong>Outcome:</strong> the employee is notified, and leave is recorded in Zoho People
+            in the real product (this screen is a simulated demo).
+          </p>
+        </div>
+      </div>
+
+      <div class="intro-features">
+        <article>
+          <h3>1. Employee request</h3>
+          <p>Ask in simple words for casual, sick, privilege, or half-day leave — or ask about leave balance.</p>
+        </article>
+        <article>
+          <h3>2. Smart confirmation</h3>
+          <p>Sara shows a clear summary and always asks for Yes before submitting, to avoid mistakes.</p>
+        </article>
+        <article>
+          <h3>3. Manager approval</h3>
+          <p>The reporting manager reviews the pending request, then Approves or Rejects.</p>
+        </article>
+        <article>
+          <h3>4. Record & notify</h3>
+          <p>The employee gets a chat update, and an illustrative Zoho leave record is shown.</p>
+        </article>
+      </div>
+
+      <div class="intro-note">
+        <strong>Important:</strong> This interactive demo is simulated. A separate downloadable ~2-minute explainer video is also available in the <code>demo/export</code> folder.
+      </div>
+
+      <div class="intro-actions">
+        <label class="intro-audio-opt">
+          <input type="checkbox" id="introAudioEnabled" checked />
+          Play spoken introduction
+        </label>
+        <button type="button" class="btn btn-primary btn-lg" id="btnStartDemo">Start interactive demo</button>
+        <button type="button" class="btn btn-ghost" id="btnReplayIntro">Replay introduction audio</button>
+      </div>
+      <p class="intro-caption" id="introCaption" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <div class="app" id="app" hidden>
+    <!-- Audio + caption bar for step explanations -->
+    <div class="narrator-bar" id="narratorBar">
+      <button type="button" class="btn btn-ghost btn-sm" id="btnToggleMute" title="Mute or unmute explanations">Mute audio</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="btnReplayNarration" title="Replay this step’s explanation">Replay explanation</button>
+      <p class="narrator-caption" id="narratorCaption">Audio explanations are ready.</p>
+    </div>
+
+    <!-- Simulated banner -->
+    <div class="sim-banner" role="status">
+      <span class="sim-dot" aria-hidden="true"></span>
+      <strong>SIMULATED DEMONSTRATION</strong>
+      <span class="sim-sep">·</span>
+      No live Microsoft Teams, Azure, or Zoho connection — fictional sample data only
+    </div>
+
+    <div class="shell">
+      <!-- Teams-style rail -->
+      <aside class="rail" aria-label="Teams navigation">
+        <div class="rail-brand" title="Microsoft Teams (simulated)">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+            <rect width="28" height="28" rx="6" fill="#5B5FC7"/>
+            <path d="M8 9.5h7.5v9H8V9.5zm9 2h4.5v7H17v-7z" fill="#fff" opacity=".95"/>
+            <circle cx="11.75" cy="7.2" r="2.1" fill="#fff"/>
+            <circle cx="19.4" cy="9.4" r="1.6" fill="#fff" opacity=".9"/>
+          </svg>
+        </div>
+        <nav class="rail-nav">
+          <button type="button" class="rail-item" title="Activity" aria-label="Activity">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12 22c1.1 0 2-.9 2-2h-4a2 2 0 0 0 2 2zm6-6V11c0-3.07-1.64-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+            <span>Activity</span>
+          </button>
+          <button type="button" class="rail-item active" title="Chat" aria-label="Chat">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
+            <span>Chat</span>
+          </button>
+          <button type="button" class="rail-item" title="Teams" aria-label="Teams">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M12.5 3.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM4 14c0-2.5 2.5-4.5 5.5-4.5S15 11.5 15 14v5H4v-5zm13.5-7a2 2 0 1 1 0-4 2 2 0 0 1 0 4zM16 19v-4.2c0-1.4.5-2.6 1.3-3.5.9.5 1.9.8 3 .9V19h-4.3z"/></svg>
+            <span>Teams</span>
+          </button>
+          <button type="button" class="rail-item" title="Calendar" aria-label="Calendar">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10z"/></svg>
+            <span>Calendar</span>
+          </button>
+        </nav>
+        <div class="rail-footer">
+          <div class="rail-avatar" id="railAvatar">PS</div>
+        </div>
+      </aside>
+
+      <!-- Chat list -->
+      <aside class="chat-list" aria-label="Chats">
+        <div class="chat-list-header">
+          <h2>Chat</h2>
+          <span class="demo-chip">Demo</span>
+        </div>
+        <div class="chat-search" aria-hidden="true">
+          <span>Search</span>
+        </div>
+        <button type="button" class="chat-list-item active" data-go="employee" id="listEmployee">
+          <div class="avatar bot">SA</div>
+          <div class="meta">
+            <div class="name">Leave Approval AI Agent</div>
+            <div class="preview" id="listPreview">Sara · Leave assistant</div>
+          </div>
+        </button>
+        <button type="button" class="chat-list-item" data-go="manager" id="listManager">
+          <div class="avatar mgr">PR</div>
+          <div class="meta">
+            <div class="name">Priya · Approvals</div>
+            <div class="preview" id="mgrListPreview">Manager inbox (simulated)</div>
+          </div>
+          <span class="badge" id="mgrBadge" hidden>1</span>
+        </button>
+        <button type="button" class="chat-list-item" data-go="zoho" id="listZoho">
+          <div class="avatar zoho">ZH</div>
+          <div class="meta">
+            <div class="name">Zoho People Record</div>
+            <div class="preview">Illustrative only</div>
+          </div>
+        </button>
+      </aside>
+
+      <!-- Main stage -->
+      <main class="stage">
+        <header class="stage-header">
+          <div class="stage-title-block">
+            <h1 id="stageTitle">Leave Approval AI Agent</h1>
+            <p class="stage-sub" id="stageSub">Employee view · Palki Sharma (EMP001)</p>
+          </div>
+          <div class="stage-actions">
+            <div class="view-tabs" role="tablist" aria-label="Demo views">
+              <button type="button" class="view-tab active" data-view="employee" role="tab" aria-selected="true">Employee</button>
+              <button type="button" class="view-tab" data-view="manager" role="tab" aria-selected="false">Manager</button>
+              <button type="button" class="view-tab" data-view="zoho" role="tab" aria-selected="false">Zoho Record</button>
+            </div>
+            <button type="button" class="btn btn-ghost" id="btnReset">Reset Demo</button>
+          </div>
+        </header>
+
+        <!-- Progress -->
+        <div class="progress" aria-label="Demo progress">
+          <div class="progress-step" data-step="1"><span>1</span> Request</div>
+          <div class="progress-line"></div>
+          <div class="progress-step" data-step="2"><span>2</span> Confirm</div>
+          <div class="progress-line"></div>
+          <div class="progress-step" data-step="3"><span>3</span> Manager</div>
+          <div class="progress-line"></div>
+          <div class="progress-step" data-step="4"><span>4</span> Notify</div>
+          <div class="progress-line"></div>
+          <div class="progress-step" data-step="5"><span>5</span> Zoho</div>
+        </div>
+
+        <!-- EMPLOYEE VIEW -->
+        <section class="view view-employee active" id="viewEmployee" aria-label="Employee chat">
+          <div class="profile-strip">
+            <div class="profile-card">
+              <div class="avatar lg">PS</div>
+              <div>
+                <div class="profile-name">Palki Sharma</div>
+                <div class="profile-meta">EMP001 · Finance · Manager: Priya · Balance: <strong>12 days</strong></div>
+              </div>
+            </div>
+            <div class="hint" id="employeeHint">Click <strong>Send leave request</strong> to begin the employee experience.</div>
+          </div>
+
+          <div class="chat-window">
+            <div class="messages" id="employeeMessages" role="log" aria-live="polite"></div>
+            <div class="prompt-picker" id="promptPicker" aria-label="Suggested leave prompts">
+              <div class="prompt-picker-label">Choose a leave prompt, then send:</div>
+              <div class="prompt-chips" id="promptChips"></div>
+            </div>
+            <div class="composer">
+              <input
+                type="text"
+                id="employeeInput"
+                readonly
+                value=""
+                aria-label="Leave request message"
+              />
+              <button type="button" class="btn btn-primary" id="btnSendRequest">Send</button>
+            </div>
+            <div class="action-bar" id="employeeActions" hidden>
+              <button type="button" class="btn btn-primary" id="btnConfirmYes">Yes, submit</button>
+              <button type="button" class="btn btn-secondary" id="btnConfirmNo">No, cancel</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- MANAGER VIEW -->
+        <section class="view view-manager" id="viewManager" aria-label="Manager approvals" hidden>
+          <div class="profile-strip">
+            <div class="profile-card">
+              <div class="avatar lg mgr">PR</div>
+              <div>
+                <div class="profile-name">Priya</div>
+                <div class="profile-meta">Reporting Manager · Finance · Simulated approval inbox</div>
+              </div>
+            </div>
+            <div class="hint" id="managerHint">Waiting for a leave request from the employee view.</div>
+          </div>
+
+          <div class="manager-panel">
+            <div class="empty-state" id="managerEmpty">
+              <div class="empty-icon">inbox</div>
+              <h3>No pending approvals</h3>
+              <p>Complete the employee leave request first, then return here.</p>
+              <button type="button" class="btn btn-secondary" data-go="employee">Go to Employee view</button>
+            </div>
+
+            <article class="approval-card" id="approvalCard" hidden>
+              <div class="approval-head">
+                <span class="pill pending" id="approvalStatusPill">Pending approval</span>
+                <span class="sim-tag">Simulated</span>
+              </div>
+              <h3>Leave request from Palki Sharma</h3>
+              <dl class="detail-grid">
+                <div><dt>Employee ID</dt><dd>EMP001</dd></div>
+                <div><dt>Department</dt><dd>Finance</dd></div>
+                <div><dt>Leave type</dt><dd id="mgrLeaveType">Casual Leave</dd></div>
+                <div><dt>Dates</dt><dd id="mgrLeaveDates">16 Nov 2026 – 17 Nov 2026</dd></div>
+                <div><dt>Days</dt><dd id="mgrLeaveDays">2</dd></div>
+                <div><dt>Balance after</dt><dd id="mgrLeaveBalance">10 days (illustrative)</dd></div>
+              </dl>
+              <p class="approval-note">Request submitted via Leave Approval AI Agent (Sara). This card is simulated — no Zoho workflow was triggered.</p>
+              <div class="approval-actions" id="approvalActions">
+                <button type="button" class="btn btn-approve" id="btnApprove">Approve</button>
+                <button type="button" class="btn btn-reject" id="btnReject">Reject</button>
+              </div>
+              <div class="approval-result" id="approvalResult" hidden></div>
+            </article>
+          </div>
+        </section>
+
+        <!-- ZOHO VIEW -->
+        <section class="view view-zoho" id="viewZoho" aria-label="Zoho record" hidden>
+          <div class="zoho-banner">
+            <strong>Illustrative Zoho People record</strong>
+            — This is simulated sample data for demonstration. No real Zoho API call was made.
+          </div>
+          <div class="zoho-shell">
+            <aside class="zoho-side">
+              <div class="zoho-logo">Zoho People</div>
+              <ul>
+                <li>Home</li>
+                <li class="on">Leave</li>
+                <li>Attendance</li>
+                <li>Files</li>
+              </ul>
+            </aside>
+            <div class="zoho-main">
+              <h2>Leave Record <span class="sim-tag">Simulated</span></h2>
+              <table class="zoho-table" id="zohoTable">
+                <tbody>
+                  <tr><th>Employee name</th><td>Palki Sharma</td></tr>
+                  <tr><th>Employee ID</th><td>EMP001</td></tr>
+                  <tr><th>Leave type</th><td id="zohoLeaveType">Casual Leave</td></tr>
+                  <tr><th>Start date</th><td id="zohoStart">16-Nov-2026</td></tr>
+                  <tr><th>End date</th><td id="zohoEnd">17-Nov-2026</td></tr>
+                  <tr><th>Number of days</th><td id="zohoDays">2</td></tr>
+                  <tr><th>Reporting manager</th><td>Priya</td></tr>
+                  <tr><th>Approval status</th><td id="zohoStatus"><span class="status-chip draft">Not submitted yet</span></td></tr>
+                  <tr><th>Record ID</th><td id="zohoRecordId">—</td></tr>
+                </tbody>
+              </table>
+              <p class="zoho-footnote" id="zohoFootnote">Submit and approve the leave in the Employee and Manager views to populate this illustrative record.</p>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

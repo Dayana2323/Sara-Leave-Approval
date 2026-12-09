@@ -1,0 +1,8 @@
+node_modules
+.env
+openclaw/.env
+openclaw/data/
+.tools/
+
+.DS_Store
+*.zip

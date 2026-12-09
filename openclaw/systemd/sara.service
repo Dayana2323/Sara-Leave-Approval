@@ -1,0 +1,17 @@
+[Unit]
+Description=Sara - Leave Assistant for Microsoft Teams (OpenClaw)
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/opt/sara
+EnvironmentFile=/opt/sara/.env
+ExecStart=/usr/bin/node /usr/local/lib/node_modules/openclaw/dist/index.js gateway run --port 18790
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

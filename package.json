@@ -1,0 +1,17 @@
+{
+  "name": "sara-leave-bot",
+  "version": "1.0.0",
+  "description": "Teams bot 'Sara' that applies leave in Zoho People on behalf of the person messaging it",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node --env-file=.env src/index.js",
+    "check-zoho": "node --env-file=.env scripts/check-zoho.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.60.0",
+    "@microsoft/agents-hosting": "^1.0.0",
+    "@microsoft/agents-hosting-express": "^1.0.0"
+  }
+}

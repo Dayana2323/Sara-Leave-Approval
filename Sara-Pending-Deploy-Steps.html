@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sara — Pending steps to finish &amp; deploy</title>
+  <style>
+    :root {
+      --bg: #f4f7f5;
+      --surface: #ffffff;
+      --ink: #182028;
+      --muted: #5a6775;
+      --line: #dce5df;
+      --accent: #0b6e4f;
+      --accent-soft: #e5f5ee;
+      --warn: #8a5a00;
+      --warn-soft: #fff5dc;
+      --bad: #9b1c1c;
+      --bad-soft: #fdeaea;
+      --admin: #1f4b99;
+      --admin-soft: #e8f0ff;
+      --shadow: 0 12px 32px rgba(24, 32, 40, 0.07);
+      --radius: 16px;
+      --font: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      --mono: ui-monospace, "SF Mono", Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      color: var(--ink);
+      line-height: 1.55;
+      background:
+        radial-gradient(820px 380px at 8% -8%, #d8f0e4 0%, transparent 55%),
+        radial-gradient(640px 340px at 100% 0%, #e4ecf8 0%, transparent 48%),
+        var(--bg);
+    }
+    a { color: var(--accent); }
+    code, pre {
+      font-family: var(--mono);
+      font-size: 0.86em;
+    }
+    code {
+      background: #eef3ef;
+      padding: 0.12rem 0.35rem;
+      border-radius: 5px;
+    }
+    pre {
+      background: #17231d;
+      color: #e8f5ee;
+      padding: 0.9rem 1rem;
+      border-radius: 10px;
+      overflow-x: auto;
+      margin: 0.7rem 0;
+      line-height: 1.45;
+    }
+    .wrap {
+      width: min(900px, calc(100% - 2rem));
+      margin: 0 auto;
+      padding: 2.25rem 0 4rem;
+    }
+    header.hero {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: calc(var(--radius) + 2px);
+      box-shadow: var(--shadow);
+      padding: 1.75rem 1.85rem;
+      margin-bottom: 1rem;
+    }
+    .eyebrow {
+      display: inline-block;
+      font-size: 0.75rem;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 0.45rem;
+    }
+    h1 {
+      margin: 0 0 0.55rem;
+      font-size: clamp(1.45rem, 3vw, 2rem);
+      line-height: 1.25;
+    }
+    h2 {
+      margin: 0 0 0.55rem;
+      font-size: 1.22rem;
+    }
+    h3 {
+      margin: 1.1rem 0 0.4rem;
+      font-size: 1.02rem;
+    }
+    .lead {
+      margin: 0;
+      color: var(--muted);
+      max-width: 40rem;
+    }
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      margin-top: 1rem;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 999px;
+      padding: 0.28rem 0.68rem;
+      font-size: 0.78rem;
+      font-weight: 650;
+      border: 1px solid transparent;
+    }
+    .pill.done { background: var(--accent-soft); color: var(--accent); border-color: #b9e0cc; }
+    .pill.pending { background: var(--bad-soft); color: var(--bad); border-color: #f0c0c0; }
+    .pill.partial { background: var(--warn-soft); color: var(--warn); border-color: #efd7a0; }
+    .pill.you { background: var(--accent-soft); color: var(--accent); border-color: #b9e0cc; }
+    .pill.admin { background: var(--admin-soft); color: var(--admin); border-color: #c4d6f5; }
+    .board, article, .summary, footer.note {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 1.35rem 1.5rem;
+      margin-bottom: 1rem;
+    }
+    .overall {
+      margin: 0.65rem 0 1rem;
+      padding: 0.85rem 1rem;
+      background: #f7faf8;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+    .overall-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.5rem;
+      font-size: 0.95rem;
+    }
+    .overall-pct { font-weight: 750; color: var(--accent); }
+    .bar {
+      height: 10px;
+      background: #e5ebe7;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .bar > span {
+      display: block;
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #0b6e4f, #2a9d6f);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+    .status-grid { display: grid; gap: 0.45rem; }
+    .status-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 0.2rem 1rem;
+      padding: 0.7rem 0.8rem;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      text-decoration: none;
+      color: inherit;
+      background: #f7faf8;
+    }
+    .status-row:hover { border-color: #b9e0cc; background: var(--accent-soft); }
+    .status-row .title { font-weight: 650; font-size: 0.94rem; }
+    .status-row .left {
+      grid-column: 1 / -1;
+      color: var(--muted);
+      font-size: 0.86rem;
+      margin-top: 0.12rem;
+    }
+    .done-box {
+      background: var(--accent-soft);
+      border: 1px solid #b9e0cc;
+      border-radius: 12px;
+      padding: 0.9rem 1rem;
+      margin-bottom: 1rem;
+      color: #184836;
+    }
+    .done-box ul {
+      margin: 0.4rem 0 0;
+      padding-left: 1.15rem;
+    }
+    .done-box li { margin: 0.25rem 0; }
+    .order-box {
+      background: var(--warn-soft);
+      border: 1px solid #efd7a0;
+      border-radius: 12px;
+      padding: 0.9rem 1rem;
+      margin: 0.8rem 0 0;
+      color: #5c3a10;
+    }
+    .order-box ol {
+      margin: 0.45rem 0 0;
+      padding-left: 1.2rem;
+    }
+    .order-box li { margin: 0.35rem 0; }
+    .step-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      margin-bottom: 0.55rem;
+    }
+    .simple {
+      margin: 0 0 0.85rem;
+      padding: 0.75rem 0.9rem;
+      background: #f7faf8;
+      border-left: 4px solid var(--accent);
+      border-radius: 0 10px 10px 0;
+    }
+    .track {
+      background: #fff8ef;
+      border: 1px solid #efd7a0;
+      border-radius: 12px;
+      padding: 0.85rem 1rem;
+      margin: 0.85rem 0;
+    }
+    .track strong { display: block; margin-bottom: 0.45rem; }
+    .track ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+    .track li { margin: 0.4rem 0; }
+    .track label {
+      display: flex;
+      gap: 0.55rem;
+      align-items: flex-start;
+      cursor: pointer;
+      line-height: 1.4;
+    }
+    .track input[type="checkbox"] {
+      margin-top: 0.2rem;
+      width: 1.05rem;
+      height: 1.05rem;
+      flex-shrink: 0;
+    }
+    ol.detail {
+      margin: 0.4rem 0 0;
+      padding-left: 1.2rem;
+    }
+    ol.detail > li { margin: 0.55rem 0; }
+    ol.detail ul {
+      margin: 0.35rem 0 0;
+      padding-left: 1.1rem;
+    }
+    ol.detail li li { margin: 0.25rem 0; }
+    .who {
+      display: inline-block;
+      margin-right: 0.35rem;
+      vertical-align: middle;
+    }
+    .callout {
+      border-radius: 11px;
+      padding: 0.8rem 0.95rem;
+      margin: 0.85rem 0;
+      font-size: 0.94rem;
+    }
+    .callout.warn {
+      background: var(--warn-soft);
+      border: 1px solid #efd7a0;
+      color: #5c3a10;
+    }
+    .callout.admin {
+      background: var(--admin-soft);
+      border: 1px solid #c4d6f5;
+      color: #1a3a75;
+    }
+    .callout.ok {
+      background: var(--accent-soft);
+      border: 1px solid #b9e0cc;
+      color: #184836;
+    }
+    .done-when {
+      margin-top: 0.9rem;
+      padding: 0.7rem 0.85rem;
+      background: #f0f7f3;
+      border: 1px dashed #b9e0cc;
+      border-radius: 10px;
+      font-size: 0.94rem;
+    }
+    .toc {
+      display: grid;
+      gap: 0.35rem;
+      margin: 0.6rem 0 0;
+    }
+    .toc a {
+      text-decoration: none;
+      color: var(--ink);
+      padding: 0.55rem 0.7rem;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #f7faf8;
+      font-size: 0.92rem;
+    }
+    .toc a:hover { background: var(--accent-soft); border-color: #b9e0cc; }
+    footer.note {
+      color: var(--muted);
+      font-size: 0.88rem;
+    }
+    .reset-row {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 0.65rem;
+    }
+    button.reset {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 0.35rem 0.75rem;
+      font: inherit;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+    button.reset:hover { border-color: #b9e0cc; color: var(--accent); }
+    @media (max-width: 640px) {
+      .wrap { width: min(100%, calc(100% - 1.25rem)); }
+      header.hero, .board, article, .summary, footer.note { padding: 1.1rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div class="eyebrow">Sara Leave Agent · OpenClaw (Pari style)</div>
+      <h1>Pending steps to finish &amp; deploy Sara</h1>
+      <p class="lead">
+        Steps 1–6 are already done (bot identity, Zoho, OpenClaw build, laptop + ngrok test).
+        This page is only what is <strong>still left</strong> — in simple words, with every click spelled out.
+      </p>
+      <div class="pills">
+        <span class="pill done">1–6 Done</span>
+        <span class="pill pending">7 Host + tunnel open</span>
+        <span class="pill partial">8 Zip almost done</span>
+        <span class="pill pending">9 Publish + Zoho proof open</span>
+      </div>
+    </header>
+
+    <section class="board">
+      <h2>Where you stand</h2>
+      <div class="overall">
+        <div class="overall-top">
+          <span>Overall finish toward full company deploy</span>
+          <span class="overall-pct" id="overall-pct">—</span>
+        </div>
+        <div class="bar"><span id="overall-bar"></span></div>
+      </div>
+      <div class="status-grid">
+        <a class="status-row" href="#step-a" data-step="a">
+          <span class="title">A — Prove leave works in Zoho (Pending)</span>
+          <span><span class="pill pending" data-pill="a">Not done</span></span>
+          <span class="left" data-left="a">Left: run one real leave test while Sara still replies</span>
+        </a>
+        <a class="status-row" href="#step-b" data-step="b">
+          <span class="title">B — Fix Teams app zip for company</span>
+          <span><span class="pill partial" data-pill="b">Partial</span></span>
+          <span class="left" data-left="b">Left: replace example.com + remake production zip</span>
+        </a>
+        <a class="status-row" href="#step-c" data-step="c">
+          <span class="title">C — Always-on host + Cloudflare Tunnel</span>
+          <span><span class="pill pending" data-pill="c">Not done</span></span>
+          <span class="left" data-left="c">Left: Docker on server + stable HTTPS + update bot endpoint</span>
+        </a>
+        <a class="status-row" href="#step-d" data-step="d">
+          <span class="title">D — Publish Sara for the company</span>
+          <span><span class="pill pending" data-pill="d">Not done</span></span>
+          <span class="left" data-left="d">Left: Admin Center upload + pilot + announce</span>
+        </a>
+      </div>
+      <div class="order-box">
+        <strong>Do them in this order (recommended)</strong>
+        <ol>
+          <li><strong>A</strong> first — prove Zoho shows <em>Pending</em> (you can still use laptop + ngrok).</li>
+          <li><strong>B</strong> next — fix the Teams package links and remake the zip.</li>
+          <li><strong>C</strong> then — move Sara to an always-on server with Cloudflare Tunnel (stop relying on ngrok / laptop sleep).</li>
+          <li><strong>D</strong> last — ask Teams admin to publish for everyone (or a pilot group).</li>
+        </ol>
+      </div>
+      <div class="reset-row">
+        <button type="button" class="reset" id="reset-ticks">Clear my ticks on this page</button>
+      </div>
+    </section>
+
+    <div class="done-box">
+      <strong>Already finished — do not re-do</strong>
+      <ul>
+        <li>Microsoft app / Teams-managed bot <strong>Sara-Openclaw</strong> created</li>
+        <li>Secrets filled in <code>openclaw/.env</code> (Teams, Zoho, OpenRouter, gateway token)</li>
+        <li>Graph permission so Sara can read the sender’s work email</li>
+        <li>OpenClaw Sara built like Pari (<code>openclaw/</code> + Zoho leave skill + <code>AGENTS.md</code>)</li>
+        <li>Laptop Docker + ngrok path works — Sara replies to <code>help</code> in Teams</li>
+        <li>Teams package exists (<code>teams-app/sara-app.zip</code>) and was sideloaded for personal testing</li>
+      </ul>
+    </div>
+
+    <section class="summary">
+      <h2>Jump to a pending step</h2>
+      <div class="toc">
+        <a href="#step-a">A — Prove leave is Pending in Zoho</a>
+        <a href="#step-b">B — Fix example.com + remake production zip</a>
+        <a href="#step-c">C — Always-on Docker + Cloudflare Tunnel</a>
+        <a href="#step-d">D — Publish in Teams Admin Center</a>
+        <a href="#final">Final “Sara is complete” checklist</a>
+      </div>
+    </section>
+
+    <!-- STEP A -->
+    <article id="step-a">
+      <div class="step-head">
+        <h2>A. Prove leave works (Zoho Pending)</h2>
+        <div class="pills">
+          <span class="pill you">You</span>
+          <span class="pill pending" data-pill="a">Not done</span>
+        </div>
+      </div>
+      <p class="simple">
+        <strong>In simple words:</strong> Before you publish to the whole company, make sure one real leave goes into Zoho
+        as <em>Pending approval</em> for the manager — not auto-approved, not failed.
+        You can do this now with your current laptop + ngrok setup.
+      </p>
+
+      <div class="track" data-tracker="a">
+        <strong>Tick when each part is done</strong>
+        <ul>
+          <li><label><input type="checkbox" class="track-check" data-step="a" data-id="a1" /> Sara is running and answers <code>help</code> in Teams</label></li>
+          <li><label><input type="checkbox" class="track-check" data-step="a" data-id="a2" /> I sent a leave request and Sara showed a summary + asked yes/no</label></li>
+          <li><label><input type="checkbox" class="track-check" data-step="a" data-id="a3" /> I replied <strong>yes</strong> and Sara said it was submitted</label></li>
+          <li><label><input type="checkbox" class="track-check" data-step="a" data-id="a4" /> In Zoho People the leave shows <strong>Pending</strong> for my reporting manager</label></li>
+        </ul>
+      </div>
+
+      <h3>Do this step by step</h3>
+      <ol class="detail">
+        <li>
+          Make sure OpenClaw Sara is up (same as your working laptop test):
+<pre>cd openclaw
+docker compose up -d
+docker compose logs -f</pre>
+          Keep ngrok (or your current tunnel) pointing at port <strong>3979</strong>.
+        </li>
+        <li>
+          In Microsoft Teams, open Sara and send:
+          <pre>help</pre>
+          She should reply with how to ask for leave.
+        </li>
+        <li>
+          Send a real leave request you are allowed to take, for example:
+          <pre>apply casual leave on 20 December</pre>
+          (use a date that makes sense for you)
+        </li>
+        <li>
+          Sara should:
+          <ul>
+            <li>know it is <em>you</em> (from Teams identity)</li>
+            <li>show a clear summary (type + date)</li>
+            <li>ask you to reply <strong>yes</strong> or <strong>no</strong></li>
+          </ul>
+          If she applies without asking yes/no, stop — that is wrong for Sara.
+        </li>
+        <li>
+          Reply:
+          <pre>yes</pre>
+        </li>
+        <li>
+          Open <strong>Zoho People</strong> → your leave / applications.
+          <ul>
+            <li><strong>Good:</strong> status is <strong>Pending</strong> (waiting for manager)</li>
+            <li><strong>Bad:</strong> already Approved / added by admin → ask Zoho admin to check leave approval workflow</li>
+            <li><strong>Bad:</strong> nothing created → check Sara’s reply / Docker logs, and that Teams email matches Zoho EmailID</li>
+          </ul>
+        </li>
+      </ol>
+
+      <div class="callout warn">
+        <strong>Safety reminder:</strong> Sara must never apply leave for someone else.
+        Manager approval stays in Zoho — Sara only submits the request.
+      </div>
+      <div class="done-when"><strong>Done when:</strong> one leave exists in Zoho as Pending for the manager.</div>
+    </article>
+
+    <!-- STEP B -->
+    <article id="step-b">
+      <div class="step-head">
+        <h2>B. Fix the Teams app zip for company use</h2>
+        <div class="pills">
+          <span class="pill you">You</span>
+          <span class="pill partial" data-pill="b">Partial</span>
+        </div>
+      </div>
+      <p class="simple">
+        <strong>In simple words:</strong> Your Teams package already works for personal sideload,
+        but <code>manifest.json</code> still has placeholder <code>example.com</code> links.
+        Fix those, then make a clean production zip for Admin Center.
+      </p>
+
+      <div class="track" data-tracker="b">
+        <strong>Tick when each part is done</strong>
+        <ul>
+          <li><label><input type="checkbox" class="track-check" data-step="b" data-id="b1" /> Replaced <code>example.com</code> website / privacy / terms URLs with real company pages</label></li>
+          <li><label><input type="checkbox" class="track-check" data-step="b" data-id="b2" /> Confirmed <code>id</code> and <code>botId</code> match Sara-Openclaw Bot Id</label></li>
+          <li><label><input type="checkbox" class="track-check" data-step="b" data-id="b3" /> Bumped <code>version</code> in the manifest if an older app was already uploaded</label></li>
+          <li><label><input type="checkbox" class="track-check" data-step="b" data-id="b4" /> Created fresh <code>sara-app-prod.zip</code> with only the 3 required files</label></li>
+        </ul>
+      </div>
+
+      <h3>Do this step by step</h3>
+      <ol class="detail">
+        <li>Open <code>teams-app/manifest.json</code>.</li>
+        <li>
+          Change these three URLs from placeholders to real pages:
+          <ul>
+            <li><code>developer.websiteUrl</code></li>
+            <li><code>developer.privacyUrl</code></li>
+            <li><code>developer.termsOfUseUrl</code></li>
+          </ul>
+          Right now they still say <code>example.com</code> — that is not good for company publish.
+        </li>
+        <li>
+          Confirm both of these equal Sara’s Bot Id
+          (<code>4a0a0a25-f71c-41ae-b2a1-46b9843c0860</code> if that is still your Sara-Openclaw id):
+          <ul>
+            <li>top-level <code>id</code></li>
+            <li><code>bots[0].botId</code></li>
+          </ul>
+        </li>
+        <li>
+          If Teams already has an older Sara package, bump <code>version</code>
+          (example: <code>1.0.3</code> → <code>1.0.4</code>).
+        </li>
+        <li>
+          Make the zip from <strong>inside</strong> <code>teams-app/</code>, with only these three files at the top of the zip
+          (not a folder, not old zip files):
+<pre>cd teams-app
+zip -X sara-app-prod.zip manifest.json color.png outline.png</pre>
+        </li>
+        <li>
+          Use <code>sara-app-prod.zip</code> for Admin Center (Step D).
+          Prefer it over older files like <code>SARA.zip</code>.
+        </li>
+      </ol>
+
+      <div class="callout warn">
+        <strong>Common mistake:</strong> zipping the whole folder.
+        Teams wants <code>manifest.json</code>, <code>color.png</code>, and <code>outline.png</code> at the root of the zip.
+      </div>
+      <div class="done-when"><strong>Done when:</strong> you have a fresh <code>sara-app-prod.zip</code> with real company URLs.</div>
+    </article>
+
+    <!-- STEP C -->
+    <article id="step-c">
+      <div class="step-head">
+        <h2>C. Put Sara on an always-on host (like Pari)</h2>
+        <div class="pills">
+          <span class="pill you">You</span>
+          <span class="pill admin">Admin if needed</span>
+          <span class="pill pending" data-pill="c">Not done</span>
+        </div>
+      </div>
+      <p class="simple">
+        <strong>In simple words:</strong> Laptop + ngrok is fine for testing.
+        For real use, Sara must stay awake on a server, with a stable HTTPS address
+        (Cloudflare Tunnel), same idea as Pari.
+      </p>
+
+      <div class="track" data-tracker="c">
+        <strong>Tick when each part is done</strong>
+        <ul>
+          <li>
+            <label>
+              <input type="checkbox" class="track-check" data-step="c" data-id="c1" />
+              <span><span class="pill you who">You</span> Copied <code>openclaw/</code> + real <code>.env</code> to an always-on host and started Docker</span>
+            </label>
+          </li>
+          <li>
+            <label>
+              <input type="checkbox" class="track-check" data-step="c" data-id="c2" />
+              <span><span class="pill you who">You</span> Created Cloudflare Tunnel → public hostname → <code>HTTP</code> → <code>localhost:3979</code> and kept <code>cloudflared</code> running</span>
+            </label>
+          </li>
+          <li>
+            <label>
+              <input type="checkbox" class="track-check" data-step="c" data-id="c3" />
+              <span><span class="pill you who">You</span> Teams Developer Portal bot endpoint = <code>https://YOUR-STABLE-HOST/api/messages</code> · stopped ngrok · <code>help</code> still works</span>
+            </label>
+          </li>
+        </ul>
+      </div>
+
+      <h3>C1 — Run Sara on the server</h3>
+      <ol class="detail">
+        <li>Copy the whole <code>openclaw/</code> folder to the server (example path: <code>/opt/sara</code>).</li>
+        <li>Make sure a real <code>.env</code> is on the server only (never commit it, never paste secrets into chat).</li>
+        <li>
+          On the server:
+<pre>cd /opt/sara
+chmod 700 data/client data/state data/agents
+docker compose up -d --build
+docker compose ps
+docker compose logs -f</pre>
+        </li>
+        <li>
+          Confirm ports:
+          <ul>
+            <li><strong>3979</strong> — Teams messages (<code>/api/messages</code>)</li>
+            <li><strong>18790</strong> — OpenClaw gateway (internal)</li>
+          </ul>
+        </li>
+      </ol>
+
+      <div class="callout warn">
+        Do <strong>not</strong> mount the whole <code>./data</code> folder over <code>/root/.openclaw</code>.
+        Your compose file already mounts only <code>state</code>, <code>logs</code>, <code>agents</code>, and <code>client</code> — keep it that way.
+      </div>
+
+      <h3>C2 — Public HTTPS with Cloudflare Tunnel</h3>
+      <ol class="detail">
+        <li>Open <a href="https://one.dash.cloudflare.com/" target="_blank" rel="noopener">Cloudflare Zero Trust</a>.</li>
+        <li>Go to <em>Networks</em> → <em>Tunnels</em> → Create a tunnel.</li>
+        <li>Connector: <strong>Cloudflared</strong>. Name it something like <code>sara-production</code>.</li>
+        <li>
+          Add a Public Hostname:
+          <ul>
+            <li>Hostname example: <code>sara.yourcompany.com</code></li>
+            <li>Service type: <strong>HTTP</strong></li>
+            <li>URL: <code>localhost:3979</code></li>
+          </ul>
+        </li>
+        <li>Install/run the tunnel connector on the same host as Docker, and keep it running.</li>
+      </ol>
+
+      <div class="callout admin">
+        <strong>Ask admin only if you cannot do it yourself:</strong><br />
+        “Please give me an always-on VM (or equivalent), Cloudflare access for our company domain,
+        and permission to create a Zero Trust tunnel hostname like <code>sara.&lt;company-domain&gt;</code>
+        pointing to our Sara OpenClaw host on port 3979.”
+      </div>
+
+      <h3>C3 — Point Teams at the stable URL (not ngrok)</h3>
+      <ol class="detail">
+        <li>Open <a href="https://dev.teams.microsoft.com/" target="_blank" rel="noopener">Teams Developer Portal</a>.</li>
+        <li>Open the Sara / Sara-Openclaw app → <em>Configure</em> → <em>Bot</em>.</li>
+        <li>
+          Set <strong>Bot endpoint address</strong> to:
+          <pre>https://sara.yourcompany.com/api/messages</pre>
+          (use your real hostname)
+        </li>
+        <li>Save.</li>
+        <li><strong>Stop ngrok</strong> so you are not accidentally still using the laptop tunnel.</li>
+        <li>In Teams, send <code>help</code> again. Sara must still reply.</li>
+      </ol>
+
+      <div class="callout ok">
+        <strong>Chosen stack (same as Pari):</strong>
+        Docker for the bot · Cloudflare Tunnel for public HTTPS ·
+        Teams Developer Portal for the messaging URL (not an Azure Bot resource for the URL).
+      </div>
+      <div class="done-when">
+        <strong>Done when:</strong> Teams still gets replies with ngrok stopped, and without needing your laptop awake.
+      </div>
+    </article>
+
+    <!-- STEP D -->
+    <article id="step-d">
+      <div class="step-head">
+        <h2>D. Publish Sara for the company</h2>
+        <div class="pills">
+          <span class="pill admin">Teams admin</span>
+          <span class="pill you">You (pilot + announce)</span>
+          <span class="pill pending" data-pill="d">Not done</span>
+        </div>
+      </div>
+      <p class="simple">
+        <strong>In simple words:</strong> Sideload was only for you.
+        Admin Center upload is how the company can install Sara.
+      </p>
+
+      <div class="track" data-tracker="d">
+        <strong>Tick when each part is done</strong>
+        <ul>
+          <li>
+            <label>
+              <input type="checkbox" class="track-check" data-step="d" data-id="d1" />
+              <span><span class="pill admin who">Admin</span> Uploaded <code>sara-app-prod.zip</code> in Teams Admin Center and set Sara to Allowed</span>
+            </label>
+          </li>
+          <li>
+            <label>
+              <input type="checkbox" class="track-check" data-step="d" data-id="d2" />
+              <span><span class="pill admin who">Admin</span> Gave Sara to a pilot group first (then later Everyone)</span>
+            </label>
+          </li>
+          <li>
+            <label>
+              <input type="checkbox" class="track-check" data-step="d" data-id="d3" />
+              <span><span class="pill you who">You</span> Pilot user installed Sara, applied leave, Zoho still shows Pending</span>
+            </label>
+          </li>
+          <li>
+            <label>
+              <input type="checkbox" class="track-check" data-step="d" data-id="d4" />
+              <span><span class="pill you who">You</span> Told the company how to use Sara</span>
+            </label>
+          </li>
+        </ul>
+      </div>
+
+      <h3>Do this step by step</h3>
+      <ol class="detail">
+        <li>Open <a href="https://admin.teams.microsoft.com" target="_blank" rel="noopener">admin.teams.microsoft.com</a>.</li>
+        <li>Go to <em>Teams apps</em> → <em>Manage apps</em> → <em>Upload</em>.</li>
+        <li>Choose <code>sara-app-prod.zip</code> from Step B.</li>
+        <li>Open Sara → set status to <strong>Allowed</strong>.</li>
+        <li>Safer first: assign to a small pilot group. Later: Everyone.</li>
+        <li>
+          Ask a pilot employee to:
+          <ul>
+            <li>Teams → Apps → find Sara → Add</li>
+            <li>Send a leave request → reply <strong>yes</strong></li>
+            <li>Confirm Zoho shows <strong>Pending</strong></li>
+          </ul>
+        </li>
+        <li>
+          Announce to the company with a short message, for example:
+          <ul>
+            <li>Add Sara from Teams Apps</li>
+            <li>Say: <code>apply casual leave on 19 October</code></li>
+            <li>Confirm with <strong>yes</strong></li>
+            <li>Manager approves in Zoho People</li>
+          </ul>
+        </li>
+      </ol>
+
+      <div class="callout admin">
+        <strong>Message you can send to Teams admin:</strong><br />
+        “Please upload this Sara zip in Teams Admin Center → Manage apps, allow it,
+        and make it available to [pilot group / Everyone].”
+      </div>
+      <div class="done-when">
+        <strong>Done when:</strong> people can install Sara, apply leave, and Zoho shows Pending for the manager.
+      </div>
+    </article>
+
+    <!-- FINAL -->
+    <article id="final">
+      <div class="step-head">
+        <h2>Final — Sara is complete when…</h2>
+        <span class="pill done">Goal</span>
+      </div>
+      <p class="simple">
+        <strong>In simple words:</strong> Sara is finished when she lives on a real host,
+        the company can install her, and leave really goes to the manager in Zoho.
+      </p>
+      <ol class="detail">
+        <li>Always-on Docker Sara is running.</li>
+        <li>Stable HTTPS URL (Cloudflare) points to port 3979.</li>
+        <li>Teams Developer Portal bot endpoint uses that HTTPS URL + <code>/api/messages</code>.</li>
+        <li>Production Teams zip is uploaded and Allowed.</li>
+        <li>Employees can chat with Sara.</li>
+        <li>Sara always asks yes/no before applying leave.</li>
+        <li>Zoho shows leave as <strong>Pending</strong> for the reporting manager.</li>
+      </ol>
+      <div class="callout ok">
+        <strong>Remember:</strong> Copy Pari’s hosting style (OpenClaw + Teams + tunnel).
+        Do <em>not</em> copy Pari’s “create immediately” habit — Sara must confirm first.
+      </div>
+    </article>
+
+    <footer class="note">
+      Keep passwords and tokens only in <code>openclaw/.env</code> on the server — never paste them into chat or this HTML.
+      Tickboxes save in this browser only. For the full history of steps 1–6, see
+      <code>OpenClaw-Sara-Simple-Guide copy 2.html</code>.
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'sara-pending-deploy-steps-v1';
+      const STEPS = ['a', 'b', 'c', 'd'];
+      const BASELINE = { a: 0, b: 40, c: 15, d: 10 };
+      const LEFT_HINT = {
+        a: 'run one real leave test and confirm Zoho Pending',
+        b: 'replace example.com + remake production zip',
+        c: 'Docker on always-on host + Cloudflare + update bot endpoint',
+        d: 'Admin Center upload + pilot + announce'
+      };
+
+      function statusInfo(pct) {
+        if (pct >= 90) return { label: 'Done', cls: 'done' };
+        if (pct >= 40) return { label: 'Partial', cls: 'partial' };
+        return { label: 'Not done', cls: 'pending' };
+      }
+
+      function loadState() {
+        try {
+          return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') || {};
+        } catch (e) {
+          return {};
+        }
+      }
+
+      function saveState(state) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }
+
+      function boxesFor(step) {
+        return Array.from(document.querySelectorAll('.track-check[data-step="' + step + '"]'));
+      }
+
+      function calcPct(step) {
+        const boxes = boxesFor(step);
+        const total = boxes.length || 1;
+        const checked = boxes.filter(function (b) { return b.checked; }).length;
+        const base = BASELINE[step] || 0;
+        return Math.min(100, Math.round(base + (checked / total) * (100 - base)));
+      }
+
+      function leftText(step, pct) {
+        if (pct >= 100) return 'Left: none — this step is complete';
+        const open = boxesFor(step).filter(function (b) { return !b.checked; });
+        if (!open.length) return 'Left: none — this step is complete';
+        const labels = open.map(function (b) {
+          return (b.parentElement && b.parentElement.textContent || '').replace(/\s+/g, ' ').trim();
+        });
+        return 'Left: ' + (labels.length ? labels.join(' · ') : LEFT_HINT[step]);
+      }
+
+      function setPills(step, pct) {
+        const info = statusInfo(pct);
+        document.querySelectorAll('[data-pill="' + step + '"]').forEach(function (el) {
+          el.className = 'pill ' + info.cls;
+          el.textContent = info.label;
+        });
+        const leftEl = document.querySelector('[data-left="' + step + '"]');
+        if (leftEl) leftEl.textContent = leftText(step, pct);
+      }
+
+      function render() {
+        const scores = [];
+        STEPS.forEach(function (step) {
+          const pct = calcPct(step);
+          scores.push(pct);
+          setPills(step, pct);
+        });
+        const overall = Math.round(scores.reduce(function (a, b) { return a + b; }, 0) / scores.length);
+        const overallEl = document.getElementById('overall-pct');
+        const barEl = document.getElementById('overall-bar');
+        if (overallEl) overallEl.textContent = overall + '% complete';
+        if (barEl) barEl.style.width = overall + '%';
+      }
+
+      function applySaved() {
+        const state = loadState();
+        document.querySelectorAll('.track-check').forEach(function (box) {
+          const key = box.getAttribute('data-step') + ':' + box.getAttribute('data-id');
+          box.checked = !!state[key];
+        });
+        render();
+      }
+
+      document.querySelectorAll('.track-check').forEach(function (box) {
+        box.addEventListener('change', function () {
+          const state = loadState();
+          const key = box.getAttribute('data-step') + ':' + box.getAttribute('data-id');
+          state[key] = !!box.checked;
+          saveState(state);
+          render();
+        });
+      });
+
+      const resetBtn = document.getElementById('reset-ticks');
+      if (resetBtn) {
+        resetBtn.addEventListener('click', function () {
+          if (!confirm('Clear all ticks on this pending-steps page?')) return;
+          localStorage.removeItem(STORAGE_KEY);
+          document.querySelectorAll('.track-check').forEach(function (box) { box.checked = false; });
+          render();
+        });
+      }
+
+      applySaved();
+    })();
+  </script>
+</body>
+</html>

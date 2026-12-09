@@ -1,0 +1,9 @@
+.env
+data/
+workspace/memory/
+workspace/DREAMS.md
+*.log
+*.bak
+__pycache__/
+.DS_Store
+node_modules/
