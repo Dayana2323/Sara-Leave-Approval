@@ -93,18 +93,36 @@ In [dev.teams.microsoft.com](https://dev.teams.microsoft.com/) → Sara app → 
 
 ---
 
-## Production (Docker or VM)
+## Production (Azure Container Apps — same as Pari)
 
-Same idea as Pari:
+**Do not use Cloudflare Tunnel or a DIY always-on VM** unless your company requires it.  
+Pari’s production path is: **Docker image → Azure Container Apps → external ingress on port 3979**.  
+Azure provisions a permanent HTTPS hostname automatically.
 
-1. Copy `openclaw/` to the server (e.g. `/opt/sara`).
-2. Real `.env` on the server only.
-3. `docker compose up -d --build` **or** install OpenClaw + use `systemd/sara.service`.
-4. Stable HTTPS (Cloudflare Tunnel to `localhost:3979` is fine).
-5. Teams Developer Portal → Sara → **Configure → Bot** → Bot endpoint address = `https://sara.yourcompany.com/api/messages` → Save.
-6. Prove in Teams: `help`, then a leave request → yes → Zoho shows **Pending**.
+### One-command deploy
 
-Do **not** create or rely on an Azure Bot resource for the messaging URL — same as Pari.
+```bash
+cd openclaw
+# Fill .env first. Then:
+export PATH="$HOME/Library/Python/3.9/bin:$PATH"   # if az was installed via pip
+az login                                           # browser once
+./deploy-azure.sh
+```
+
+Optional overrides: `AZ_LOCATION`, `AZ_RESOURCE_GROUP`, `AZ_ACR_NAME`, `AZ_APP_NAME`, `AZ_CONTAINERAPPS_ENV`.
+
+The script prints:
+
+`https://<sara-bot…>.azurecontainerapps.io/api/messages`
+
+### After deploy
+
+1. Teams Developer Portal → Sara → **Configure → Bot** → Bot endpoint address = that URL → Save.
+2. **Stop ngrok** (laptop tunnel is no longer the production endpoint).
+3. Prove in Teams: `help`, then a leave request → yes → Zoho shows **Pending**.
+
+Do **not** create or rely on an Azure Bot resource for the messaging URL — same as Pari.  
+Laptop + `docker compose` + ngrok remains fine for **local testing only**.
 
 ---
 

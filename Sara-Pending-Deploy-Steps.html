@@ -361,12 +361,12 @@
         <a class="status-row" href="#step-b" data-step="b">
           <span class="title">B — Fix Teams app zip for company</span>
           <span><span class="pill partial" data-pill="b">Partial</span></span>
-          <span class="left" data-left="b">Left: replace example.com + remake production zip</span>
+          <span class="left" data-left="b">Left: rotate secret + verify URLs + smoke test + remake zip</span>
         </a>
         <a class="status-row" href="#step-c" data-step="c">
-          <span class="title">C — Always-on host + Cloudflare Tunnel</span>
+          <span class="title">C — Azure Container Apps (like Pari)</span>
           <span><span class="pill pending" data-pill="c">Not done</span></span>
-          <span class="left" data-left="c">Left: Docker on server + stable HTTPS + update bot endpoint</span>
+          <span class="left" data-left="c">Left: az login + ./deploy-azure.sh + update bot endpoint</span>
         </a>
         <a class="status-row" href="#step-d" data-step="d">
           <span class="title">D — Publish Sara for the company</span>
@@ -379,7 +379,7 @@
         <ol>
           <li><strong>A</strong> first — prove Zoho shows <em>Pending</em> (you can still use laptop + ngrok).</li>
           <li><strong>B</strong> next — fix the Teams package links and remake the zip.</li>
-          <li><strong>C</strong> then — move Sara to an always-on server with Cloudflare Tunnel (stop relying on ngrok / laptop sleep).</li>
+          <li><strong>C</strong> then — deploy Sara to Azure Container Apps (permanent HTTPS; stop relying on ngrok / laptop sleep).</li>
           <li><strong>D</strong> last — ask Teams admin to publish for everyone (or a pilot group).</li>
         </ol>
       </div>
@@ -405,7 +405,7 @@
       <div class="toc">
         <a href="#step-a">A — Prove leave is Pending in Zoho</a>
         <a href="#step-b">B — Fix example.com + remake production zip</a>
-        <a href="#step-c">C — Always-on Docker + Cloudflare Tunnel</a>
+        <a href="#step-c">C — Azure Container Apps (like Pari)</a>
         <a href="#step-d">D — Publish in Teams Admin Center</a>
         <a href="#final">Final “Sara is complete” checklist</a>
       </div>
@@ -495,18 +495,29 @@ docker compose logs -f</pre>
         </div>
       </div>
       <p class="simple">
-        <strong>In simple words:</strong> Your Teams package already works for personal sideload,
-        but <code>manifest.json</code> still has placeholder <code>example.com</code> links.
-        Fix those, then make a clean production zip for Admin Center.
+        <strong>In simple words:</strong> Your Teams package works for personal sideload.
+        Before Admin Center, confirm the company website / privacy / terms links are <em>real pages</em>,
+        then make a clean production zip.
       </p>
+
+      <div class="callout warn">
+        <strong>Before company publish — do not skip:</strong>
+        <ol style="margin:0.45rem 0 0;padding-left:1.2rem">
+          <li><strong>Rotate Teams client secret</strong> in Entra (a secret was briefly in <code>.env.example</code>). Put the new value only in <code>openclaw/.env</code>, then <code>docker compose restart</code>.</li>
+          <li><strong>Smoke-test in Teams:</strong> <code>help</code> → <code>leave types</code> → <code>my leaves</code> → cancel preview + reply <strong>no</strong> first. No <code>Unknown tool id: zoho-leave.…</code> in logs. Then prove one leave is <em>Pending</em> in Zoho.</li>
+          <li><strong>Confirm</strong> <code>https://goai.solutions/privacy</code> and <code>/terms</code> open for real (or replace with your real company URLs), remake <code>sara-app-prod.zip</code>.</li>
+        </ol>
+      </div>
 
       <div class="track" data-tracker="b">
         <strong>Tick when each part is done</strong>
         <ul>
-          <li><label><input type="checkbox" class="track-check" data-step="b" data-id="b1" /> Replaced <code>example.com</code> website / privacy / terms URLs with real company pages</label></li>
+          <li><label><input type="checkbox" class="track-check" data-step="b" data-id="b0" /> Rotated Teams client secret after the <code>.env.example</code> leak · only in <code>openclaw/.env</code></label></li>
+          <li><label><input type="checkbox" class="track-check" data-step="b" data-id="b1" /> Confirmed website / privacy / terms URLs are real pages (not broken placeholders)</label></li>
           <li><label><input type="checkbox" class="track-check" data-step="b" data-id="b2" /> Confirmed <code>id</code> and <code>botId</code> match Sara-Openclaw Bot Id</label></li>
           <li><label><input type="checkbox" class="track-check" data-step="b" data-id="b3" /> Bumped <code>version</code> in the manifest if an older app was already uploaded</label></li>
           <li><label><input type="checkbox" class="track-check" data-step="b" data-id="b4" /> Created fresh <code>sara-app-prod.zip</code> with only the 3 required files</label></li>
+          <li><label><input type="checkbox" class="track-check" data-step="b" data-id="b5" /> Smoke-tested help / leave types / my leaves / cancel preview (no fake <code>zoho-leave.*</code> tools)</label></li>
         </ul>
       </div>
 
@@ -514,13 +525,12 @@ docker compose logs -f</pre>
       <ol class="detail">
         <li>Open <code>teams-app/manifest.json</code>.</li>
         <li>
-          Change these three URLs from placeholders to real pages:
+          Confirm these three URLs open in a browser (currently set to goAI pages — change if wrong):
           <ul>
-            <li><code>developer.websiteUrl</code></li>
-            <li><code>developer.privacyUrl</code></li>
-            <li><code>developer.termsOfUseUrl</code></li>
+            <li><code>developer.websiteUrl</code> → <code>https://goai.solutions</code></li>
+            <li><code>developer.privacyUrl</code> → <code>https://goai.solutions/privacy</code></li>
+            <li><code>developer.termsOfUseUrl</code> → <code>https://goai.solutions/terms</code></li>
           </ul>
-          Right now they still say <code>example.com</code> — that is not good for company publish.
         </li>
         <li>
           Confirm both of these equal Sara’s Bot Id
@@ -532,7 +542,7 @@ docker compose logs -f</pre>
         </li>
         <li>
           If Teams already has an older Sara package, bump <code>version</code>
-          (example: <code>1.0.3</code> → <code>1.0.4</code>).
+          (example: <code>1.0.3</code> → <code>1.0.4</code> — current file may already be 1.0.4).
         </li>
         <li>
           Make the zip from <strong>inside</strong> <code>teams-app/</code>, with only these three files at the top of the zip
@@ -550,23 +560,23 @@ zip -X sara-app-prod.zip manifest.json color.png outline.png</pre>
         <strong>Common mistake:</strong> zipping the whole folder.
         Teams wants <code>manifest.json</code>, <code>color.png</code>, and <code>outline.png</code> at the root of the zip.
       </div>
-      <div class="done-when"><strong>Done when:</strong> you have a fresh <code>sara-app-prod.zip</code> with real company URLs.</div>
+      <div class="done-when"><strong>Done when:</strong> secret rotated, smoke tests pass, and you have a fresh <code>sara-app-prod.zip</code> with real company URLs.</div>
     </article>
 
     <!-- STEP C -->
     <article id="step-c">
       <div class="step-head">
-        <h2>C. Put Sara on an always-on host (like Pari)</h2>
+        <h2>C. Deploy Sara on Azure Container Apps (like Pari)</h2>
         <div class="pills">
           <span class="pill you">You</span>
-          <span class="pill admin">Admin if needed</span>
+          <span class="pill admin">Admin if no Azure subscription</span>
           <span class="pill pending" data-pill="c">Not done</span>
         </div>
       </div>
       <p class="simple">
         <strong>In simple words:</strong> Laptop + ngrok is fine for testing.
-        For real use, Sara must stay awake on a server, with a stable HTTPS address
-        (Cloudflare Tunnel), same idea as Pari.
+        For real use, deploy the same Docker image to <strong>Azure Container Apps</strong>
+        (what Pari used). Azure gives a permanent HTTPS URL — <strong>no Cloudflare</strong>, no DIY VM.
       </p>
 
       <div class="track" data-tracker="c">
@@ -575,81 +585,54 @@ zip -X sara-app-prod.zip manifest.json color.png outline.png</pre>
           <li>
             <label>
               <input type="checkbox" class="track-check" data-step="c" data-id="c1" />
-              <span><span class="pill you who">You</span> Copied <code>openclaw/</code> + real <code>.env</code> to an always-on host and started Docker</span>
+              <span><span class="pill you who">You</span> Ran <code>az login</code> and <code>./deploy-azure.sh</code> from <code>openclaw/</code></span>
             </label>
           </li>
           <li>
             <label>
               <input type="checkbox" class="track-check" data-step="c" data-id="c2" />
-              <span><span class="pill you who">You</span> Created Cloudflare Tunnel → public hostname → <code>HTTP</code> → <code>localhost:3979</code> and kept <code>cloudflared</code> running</span>
+              <span><span class="pill you who">You</span> Got Azure URL like <code>https://sara-bot.…eastus.azurecontainerapps.io/api/messages</code></span>
             </label>
           </li>
           <li>
             <label>
               <input type="checkbox" class="track-check" data-step="c" data-id="c3" />
-              <span><span class="pill you who">You</span> Teams Developer Portal bot endpoint = <code>https://YOUR-STABLE-HOST/api/messages</code> · stopped ngrok · <code>help</code> still works</span>
+              <span><span class="pill you who">You</span> Teams Developer Portal bot endpoint = that Azure URL · stopped ngrok · <code>help</code> still works</span>
             </label>
           </li>
         </ul>
       </div>
 
-      <h3>C1 — Run Sara on the server</h3>
+      <h3>C1 — Deploy with the Pari-style script</h3>
       <ol class="detail">
-        <li>Copy the whole <code>openclaw/</code> folder to the server (example path: <code>/opt/sara</code>).</li>
-        <li>Make sure a real <code>.env</code> is on the server only (never commit it, never paste secrets into chat).</li>
+        <li>Ensure <code>openclaw/.env</code> is filled (never commit it, never paste secrets into chat).</li>
         <li>
-          On the server:
-<pre>cd /opt/sara
-chmod 700 data/client data/state data/agents
-docker compose up -d --build
-docker compose ps
-docker compose logs -f</pre>
+          In a terminal:
+<pre>export PATH="$HOME/Library/Python/3.9/bin:$PATH"
+cd ~/Desktop/sara-leave-bot/openclaw
+az login
+./deploy-azure.sh</pre>
         </li>
         <li>
-          Confirm ports:
-          <ul>
-            <li><strong>3979</strong> — Teams messages (<code>/api/messages</code>)</li>
-            <li><strong>18790</strong> — OpenClaw gateway (internal)</li>
-          </ul>
+          The script creates a resource group, Azure Container Registry, Container Apps environment,
+          builds/pushes the image, and creates app <code>sara-bot</code> with <strong>external ingress on port 3979</strong>.
         </li>
-      </ol>
-
-      <div class="callout warn">
-        Do <strong>not</strong> mount the whole <code>./data</code> folder over <code>/root/.openclaw</code>.
-        Your compose file already mounts only <code>state</code>, <code>logs</code>, <code>agents</code>, and <code>client</code> — keep it that way.
-      </div>
-
-      <h3>C2 — Public HTTPS with Cloudflare Tunnel</h3>
-      <ol class="detail">
-        <li>Open <a href="https://one.dash.cloudflare.com/" target="_blank" rel="noopener">Cloudflare Zero Trust</a>.</li>
-        <li>Go to <em>Networks</em> → <em>Tunnels</em> → Create a tunnel.</li>
-        <li>Connector: <strong>Cloudflared</strong>. Name it something like <code>sara-production</code>.</li>
-        <li>
-          Add a Public Hostname:
-          <ul>
-            <li>Hostname example: <code>sara.yourcompany.com</code></li>
-            <li>Service type: <strong>HTTP</strong></li>
-            <li>URL: <code>localhost:3979</code></li>
-          </ul>
-        </li>
-        <li>Install/run the tunnel connector on the same host as Docker, and keep it running.</li>
+        <li>Copy the printed Teams endpoint URL when it finishes.</li>
       </ol>
 
       <div class="callout admin">
         <strong>Ask admin only if you cannot do it yourself:</strong><br />
-        “Please give me an always-on VM (or equivalent), Cloudflare access for our company domain,
-        and permission to create a Zero Trust tunnel hostname like <code>sara.&lt;company-domain&gt;</code>
-        pointing to our Sara OpenClaw host on port 3979.”
+        “Please give me Contributor access on an Azure subscription (or create a Container App named
+        <code>sara-bot</code> with external ingress targeting port 3979), same pattern as Pari.”
       </div>
 
-      <h3>C3 — Point Teams at the stable URL (not ngrok)</h3>
+      <h3>C2 — Point Teams at the Azure URL (not ngrok)</h3>
       <ol class="detail">
         <li>Open <a href="https://dev.teams.microsoft.com/" target="_blank" rel="noopener">Teams Developer Portal</a>.</li>
         <li>Open the Sara / Sara-Openclaw app → <em>Configure</em> → <em>Bot</em>.</li>
         <li>
-          Set <strong>Bot endpoint address</strong> to:
-          <pre>https://sara.yourcompany.com/api/messages</pre>
-          (use your real hostname)
+          Set <strong>Bot endpoint address</strong> to the URL from the script, for example:
+          <pre>https://sara-bot.….eastus.azurecontainerapps.io/api/messages</pre>
         </li>
         <li>Save.</li>
         <li><strong>Stop ngrok</strong> so you are not accidentally still using the laptop tunnel.</li>
@@ -658,8 +641,9 @@ docker compose logs -f</pre>
 
       <div class="callout ok">
         <strong>Chosen stack (same as Pari):</strong>
-        Docker for the bot · Cloudflare Tunnel for public HTTPS ·
+        Docker image · Azure Container Apps (permanent HTTPS) ·
         Teams Developer Portal for the messaging URL (not an Azure Bot resource for the URL).
+        No Cloudflare Tunnel.
       </div>
       <div class="done-when">
         <strong>Done when:</strong> Teams still gets replies with ngrok stopped, and without needing your laptop awake.
@@ -759,7 +743,7 @@ docker compose logs -f</pre>
       </p>
       <ol class="detail">
         <li>Always-on Docker Sara is running.</li>
-        <li>Stable HTTPS URL (Cloudflare) points to port 3979.</li>
+        <li>Stable HTTPS URL (Azure Container Apps) points to port 3979.</li>
         <li>Teams Developer Portal bot endpoint uses that HTTPS URL + <code>/api/messages</code>.</li>
         <li>Production Teams zip is uploaded and Allowed.</li>
         <li>Employees can chat with Sara.</li>
@@ -786,8 +770,8 @@ docker compose logs -f</pre>
       const BASELINE = { a: 0, b: 40, c: 15, d: 10 };
       const LEFT_HINT = {
         a: 'run one real leave test and confirm Zoho Pending',
-        b: 'replace example.com + remake production zip',
-        c: 'Docker on always-on host + Cloudflare + update bot endpoint',
+        b: 'rotate secret + verify URLs + smoke test + remake zip',
+        c: 'Azure Container Apps deploy + update bot endpoint',
         d: 'Admin Center upload + pilot + announce'
       };
 

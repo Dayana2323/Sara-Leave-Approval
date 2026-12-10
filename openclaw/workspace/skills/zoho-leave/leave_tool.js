@@ -2,9 +2,10 @@
 /**
  * Sara Zoho Leave CLI skill (OpenClaw).
  * Reuses the proven Graph + Zoho People logic from the old Node Sara bot.
- * Commands: whoami | resolve-me | find-employee | list-types | preview-leave | apply-leave
+ * Commands: whoami | resolve-me | find-employee | list-types | list-leaves |
+ *           preview-leave | apply-leave | preview-cancel | cancel-leave
  *
- * Safety: apply-leave submits to Zoho; the agent MUST only call it after the user says yes.
+ * Safety: apply-leave / cancel-leave change Zoho; the agent MUST only call them after yes.
  * After a successful apply, best-effort reminds the reporting manager in their Sara Teams chat.
  */
 import { parseArgs } from 'node:util';
@@ -420,11 +421,30 @@ async function zoho(path, { method = 'GET', form } = {}) {
   return data;
 }
 
+function asErrorText(value) {
+  if (value == null) return null;
+  if (typeof value === 'string') return value;
+  if (typeof value === 'object') {
+    // Zoho often returns field-keyed objects, e.g. { From: "You've already applied..." }
+    const parts = Object.values(value)
+      .map((v) => (typeof v === 'string' ? v : v?.message || JSON.stringify(v)))
+      .filter(Boolean);
+    if (parts.length) return parts.join('; ');
+    return JSON.stringify(value);
+  }
+  return String(value);
+}
+
 function zohoError(data) {
   const e = data?.response?.errors;
-  if (Array.isArray(e)) return e.map((x) => x.message || JSON.stringify(x)).join('; ');
-  if (e) return e.message || JSON.stringify(e);
-  return data?.response?.message || data?.message || 'Unknown Zoho error';
+  if (Array.isArray(e)) return e.map((x) => asErrorText(x.message) || JSON.stringify(x)).join('; ');
+  if (e) return asErrorText(e.message) || asErrorText(e);
+  return (
+    asErrorText(data?.response?.message) ||
+    asErrorText(data?.message) ||
+    asErrorText(data?.error) ||
+    'Unknown Zoho error'
+  );
 }
 
 async function findEmployeeByEmail(email) {
@@ -518,6 +538,16 @@ async function applyLeave({ recordId, leaveTypeId, from, to, halfDay, reason }) 
   return { submitted: false, error: zohoError(data) };
 }
 
+/**
+ * Zoho People IDs are often > Number.MAX_SAFE_INTEGER. JSON.parse would corrupt
+ * them (e.g. Employee.ID / Zoho.ID), which made list-leaves filter every row out
+ * and cancel get the wrong leave id. Keep long integers as strings.
+ */
+function parseZohoJson(text) {
+  const safe = String(text).replace(/([:\[,]\s*)(-?\d{16,})(?=\s*[,\]\}])/g, '$1"$2"');
+  return JSON.parse(safe);
+}
+
 async function zohoLeaveTracker(path, { method = 'GET', query } = {}) {
   const token = await getZohoToken();
   const url = new URL(`${LEAVE_TRACKER_V2()}${path}`);
@@ -533,7 +563,7 @@ async function zohoLeaveTracker(path, { method = 'GET', query } = {}) {
   const text = await res.text();
   let data;
   try {
-    data = JSON.parse(text);
+    data = parseZohoJson(text);
   } catch {
     throw new Error(`Zoho leave tracker returned an unexpected reply (${res.status}).`);
   }
@@ -559,60 +589,373 @@ function addMonthsIso(iso, months) {
   return d.toISOString().slice(0, 10);
 }
 
-function normalizeLeaveRecord(id, rec) {
+function addDaysIso(iso, days) {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+const MONTH_TO_NUM = Object.fromEntries(MONTHS.map((m, i) => [m.toLowerCase(), String(i + 1).padStart(2, '0')]));
+
+/** Parse Zoho leave dates (dd-MMM-yyyy or ISO) to YYYY-MM-DD for comparisons. */
+function parseLeaveDateToIso(value) {
+  if (!value) return null;
+  const s = String(value).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const m = s.match(/^(\d{1,2})-([A-Za-z]{3})-(\d{4})$/);
+  if (!m) return null;
+  const mm = MONTH_TO_NUM[m[2].toLowerCase()];
+  if (!mm) return null;
+  return `${m[3]}-${mm}-${m[1].padStart(2, '0')}`;
+}
+
+function rangesOverlap(aFrom, aTo, bFrom, bTo) {
+  const a0 = parseLeaveDateToIso(aFrom);
+  const a1 = parseLeaveDateToIso(aTo) || a0;
+  const b0 = parseLeaveDateToIso(bFrom);
+  const b1 = parseLeaveDateToIso(bTo) || b0;
+  if (!a0 || !b0) return false;
+  return a0 <= b1 && b0 <= a1;
+}
+
+function normalizeStatus(status) {
+  return String(status || '')
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, '_');
+}
+
+function isActiveLeaveStatus(status) {
+  const s = normalizeStatus(status);
+  if (!s) return true;
+  if (['CANCELLED', 'CANCELED', 'REJECTED', 'DECLINED'].includes(s)) return false;
+  return true;
+}
+
+function normalizeLeaveRecord(id, rec, source = 'leavetracker') {
+  const from = rec.From || rec.from || null;
+  const to = rec.To || rec.to || from;
+  const leaveType =
+    rec.Leavetype ||
+    rec.LeaveType ||
+    rec['Leavetype.Name'] ||
+    rec.leave_type ||
+    null;
+  const status = rec.ApprovalStatus || rec.Status || rec.approvalStatus || null;
+  const employeeId =
+    rec['Employee.ID'] != null
+      ? String(rec['Employee.ID'])
+      : rec['Employee_ID.ID'] != null
+        ? String(rec['Employee_ID.ID'])
+        : rec.Employee_ID != null
+          ? String(rec.Employee_ID)
+          : null;
   return {
-    id: String(rec['Zoho.ID'] || id),
-    from: rec.From,
-    to: rec.To,
-    leave_type: rec.Leavetype,
-    status: rec.ApprovalStatus,
-    reason: rec.Reason || null,
-    employee: rec.Employee,
-    employee_id: rec['Employee.ID'] != null ? String(rec['Employee.ID']) : null,
+    id: String(rec['Zoho.ID'] || rec.recordId || id),
+    from,
+    to,
+    leave_type: leaveType,
+    status,
+    reason: rec.Reason || rec.Reasonforleave || rec.reason || null,
+    employee: rec.Employee || rec['Employee_ID.Name'] || null,
+    employee_id: employeeId,
+    source,
   };
+}
+
+function dedupeLeaves(leaves) {
+  const byId = new Map();
+  for (const leave of leaves) {
+    const key = String(leave.id);
+    if (!byId.has(key)) byId.set(key, leave);
+  }
+  return [...byId.values()].sort((a, b) => String(a.from || '').localeCompare(String(b.from || '')));
+}
+
+/**
+ * Teams message body — normal chat font (NOT a code fence).
+ * Avoid markdown ordered/unordered lists; use (1) lines + **bold** labels only.
+ */
+function formatLeavesForTeams(leaves) {
+  if (!leaves.length) {
+    return 'No Pending/Approved leaves found in this date window.';
+  }
+  const lines = ['**Your leaves**', ''];
+  leaves.forEach((leave, i) => {
+    const type = leave.leave_type || 'Leave';
+    const from = leave.from || '?';
+    const to = leave.to && leave.to !== leave.from ? ` → ${leave.to}` : '';
+    const status = leave.status || 'status?';
+    lines.push(`(${i + 1}) **${type}** · ${from}${to} · ${status}`);
+    if (leave.reason) lines.push(`**Reason:** ${leave.reason}`);
+    lines.push('');
+  });
+  return lines.join('\n').trimEnd();
+}
+
+function formatLeaveTypesForTeams(types) {
+  if (!types?.length) return 'No leave types returned from Zoho.';
+  const lines = ['**Your leave types**', ''];
+  types.forEach((t, i) => {
+    const name = t.name || t.Name || 'Type';
+    const bal =
+      t.balance != null
+        ? t.balance
+        : t.Balance != null
+          ? t.Balance
+          : t.available != null
+            ? t.available
+            : null;
+    const balText = bal != null ? ` · balance ${bal}` : '';
+    lines.push(`(${i + 1}) **${name}**${balText}`);
+  });
+  return lines.join('\n');
+}
+
+function filterLeavesForWindow(leaves, fromIso, toIso, statuses) {
+  const statusSet = statuses?.length ? new Set(statuses.map((s) => normalizeStatus(s))) : null;
+  return leaves.filter((leave) => {
+    if (statusSet) {
+      const st = normalizeStatus(leave.status);
+      // Keep unknown statuses when caller asked for active leaves — Zoho DCs vary.
+      if (st && !statusSet.has(st) && !statusSet.has('ALL')) return false;
+    } else if (!isActiveLeaveStatus(leave.status)) {
+      return false;
+    }
+    if (!leave.from) return true;
+    return rangesOverlap(leave.from, leave.to || leave.from, fromIso, toIso);
+  });
+}
+
+async function listLeavesViaTracker({ employee, fromIso, toIso, statuses }) {
+  const dateFormat = env('ZOHO_DATE_FORMAT') || 'dd-MMM-yyyy';
+  const employeeKeys = [...new Set([employee.recordId, employee.employeeId, employee.email].filter(Boolean))];
+  const attempts = [];
+  let leaves = [];
+
+  for (const empKey of employeeKeys) {
+    const query = {
+      from: toZohoDate(fromIso),
+      to: toZohoDate(toIso),
+      dateFormat,
+      employee: JSON.stringify([empKey]),
+      dataSelect: 'ALL',
+      limit: '200',
+    };
+    if (statuses?.length) query.approvalStatus = JSON.stringify(statuses);
+
+    try {
+      const data = await zohoLeaveTracker('/leaves/records', { method: 'GET', query });
+      const recordsObj = data?.records || {};
+      const batch = Object.entries(recordsObj).map(([id, rec]) => normalizeLeaveRecord(id, rec, 'leavetracker'));
+      attempts.push({ employee: empKey, count: batch.length });
+      leaves = leaves.concat(batch);
+      if (batch.length) break;
+    } catch (err) {
+      attempts.push({ employee: empKey, error: err.message || String(err) });
+    }
+  }
+
+  // Last resort: org-wide ALL in the window, then filter to this employee.
+  if (!leaves.length) {
+    try {
+      const query = {
+        from: toZohoDate(fromIso),
+        to: toZohoDate(toIso),
+        dateFormat,
+        dataSelect: 'ALL',
+        limit: '200',
+      };
+      if (statuses?.length) query.approvalStatus = JSON.stringify(statuses);
+      const data = await zohoLeaveTracker('/leaves/records', { method: 'GET', query });
+      const recordsObj = data?.records || {};
+      const batch = Object.entries(recordsObj).map(([id, rec]) => normalizeLeaveRecord(id, rec, 'leavetracker'));
+      const mine = batch.filter(
+        (l) =>
+          !l.employee_id ||
+          l.employee_id === String(employee.recordId) ||
+          (employee.employeeId && String(l.employee || '').includes(String(employee.employeeId)))
+      );
+      attempts.push({ employee: 'ALL→filter', count: mine.length, org_count: batch.length });
+      leaves = mine;
+    } catch (err) {
+      attempts.push({ employee: 'ALL→filter', error: err.message || String(err) });
+    }
+  }
+
+  const mine = leaves.filter(
+    (l) => !l.employee_id || l.employee_id === String(employee.recordId) || l.employee_id === String(employee.employeeId)
+  );
+  return { leaves: dedupeLeaves(mine), attempts };
+}
+
+async function listLeavesViaForms({ employee, fromIso, toIso }) {
+  const attempts = [];
+  const collected = [];
+
+  // Path A: documented empId/from/to query params on forms/leave/getRecords
+  try {
+    const qs = new URLSearchParams({
+      empId: employee.recordId,
+      from: toZohoDate(fromIso),
+      to: toZohoDate(toIso),
+      sIndex: '1',
+      rec_limit: '200',
+    });
+    const data = await zoho(`/forms/leave/getRecords?${qs}`);
+    const result = data?.response?.result;
+    if (Array.isArray(result)) {
+      for (const entry of result) {
+        const id = Object.keys(entry)[0];
+        const fields = entry[id]?.[0] || {};
+        collected.push(normalizeLeaveRecord(id, fields, 'forms'));
+      }
+      attempts.push({ method: 'empId_query', count: result.length });
+    } else {
+      attempts.push({
+        method: 'empId_query',
+        count: 0,
+        error: zohoError(data),
+      });
+    }
+  } catch (err) {
+    attempts.push({ method: 'empId_query', error: err.message || String(err) });
+  }
+
+  // Path B: POST searchParams by Employee_ID (same forms API family as apply/insertRecord)
+  if (!collected.length) {
+    const search =
+      `{searchField:'Employee_ID',searchOperator:'Is',searchText:'${String(employee.recordId).replace(/'/g, '')}'}` +
+      `|{searchField:'To',searchOperator:'After',searchText:'${toZohoDate(fromIso)}'}` +
+      `|{searchField:'From',searchOperator:'Before',searchText:'${toZohoDate(toIso)}'}`;
+    try {
+      const data = await zoho('/forms/leave/getRecords', {
+        method: 'POST',
+        form: { searchParams: search },
+      });
+      const result = data?.response?.result;
+      if (Array.isArray(result)) {
+        for (const entry of result) {
+          const id = Object.keys(entry)[0];
+          const fields = entry[id]?.[0] || {};
+          collected.push(normalizeLeaveRecord(id, fields, 'forms'));
+        }
+        attempts.push({ method: 'searchParams_post', count: result.length });
+      } else {
+        attempts.push({ method: 'searchParams_post', count: 0, error: zohoError(data) });
+      }
+    } catch (err) {
+      attempts.push({ method: 'searchParams_post', error: err.message || String(err) });
+    }
+  }
+
+  // Path C: email / EmployeeID as empId
+  if (!collected.length) {
+    for (const empKey of [employee.email, employee.employeeId].filter(Boolean)) {
+      try {
+        const qs = new URLSearchParams({
+          empId: empKey,
+          from: toZohoDate(fromIso),
+          to: toZohoDate(toIso),
+          sIndex: '1',
+          rec_limit: '200',
+        });
+        const data = await zoho(`/forms/leave/getRecords?${qs}`);
+        const result = data?.response?.result;
+        if (Array.isArray(result) && result.length) {
+          for (const entry of result) {
+            const id = Object.keys(entry)[0];
+            const fields = entry[id]?.[0] || {};
+            collected.push(normalizeLeaveRecord(id, fields, 'forms'));
+          }
+          attempts.push({ method: `empId:${empKey}`, count: result.length });
+          break;
+        }
+        attempts.push({ method: `empId:${empKey}`, count: 0, error: zohoError(data) });
+      } catch (err) {
+        attempts.push({ method: `empId:${empKey}`, error: err.message || String(err) });
+      }
+    }
+  }
+
+  return { leaves: dedupeLeaves(collected), attempts };
 }
 
 async function listLeaves({ email, from, to, status }) {
   const employee = await findEmployeeByEmail(email);
   if (!employee) throw new Error(`No Zoho employee found for ${email}`);
 
-  const fromIso = from || todayIsoInCompanyTz();
-  const toIso = to || addMonthsIso(fromIso, 6);
-  const statuses = status ? [String(status).toUpperCase()] : ['PENDING', 'APPROVED'];
+  const today = todayIsoInCompanyTz();
+  // Include a short lookback so same-day / recent bookings are not missed at midnight boundaries.
+  const fromIso = from || addDaysIso(today, -14);
+  const toIso = to || addMonthsIso(today, 6);
+  const statuses = status
+    ? [String(status).toUpperCase()]
+    : ['PENDING', 'APPROVED'];
 
-  const data = await zohoLeaveTracker('/leaves/records', {
-    method: 'GET',
-    query: {
-      from: toZohoDate(fromIso),
-      to: toZohoDate(toIso),
-      dateFormat: env('ZOHO_DATE_FORMAT') || 'dd-MMM-yyyy',
-      employee: JSON.stringify([employee.recordId]),
-      approvalStatus: JSON.stringify(statuses),
-      dataSelect: 'ALL',
-      limit: '50',
+  const tracker = await listLeavesViaTracker({ employee, fromIso, toIso, statuses });
+  let leaves = filterLeavesForWindow(tracker.leaves, fromIso, toIso, statuses);
+  let source = 'leavetracker';
+  let forms = null;
+
+  // Forms API is the same family as apply/insertRecord — use it when tracker returns empty
+  // (known Zoho quirk: conflict on apply while v2 list is empty for the same employee).
+  if (!leaves.length) {
+    forms = await listLeavesViaForms({ employee, fromIso, toIso });
+    leaves = filterLeavesForWindow(forms.leaves, fromIso, toIso, status ? statuses : null);
+    if (leaves.length) source = 'forms';
+  }
+
+  return {
+    employee,
+    from: fromIso,
+    to: toIso,
+    statuses,
+    source,
+    leaves,
+    debug: {
+      tracker_attempts: tracker.attempts,
+      forms_attempts: forms?.attempts || null,
     },
-  });
-
-  const recordsObj = data?.records || {};
-  const leaves = Object.entries(recordsObj).map(([id, rec]) => normalizeLeaveRecord(id, rec));
-  const mine = leaves.filter((l) => !l.employee_id || l.employee_id === String(employee.recordId));
-
-  return { employee, from: fromIso, to: toIso, statuses, leaves: mine };
+  };
 }
 
 async function cancelLeaveRecord({ leaveId, reason }) {
   if (!leaveId) throw new Error('Missing --leave-id');
-  const data = await zohoLeaveTracker(`/leaves/records/cancel/${encodeURIComponent(leaveId)}`, {
-    method: 'PATCH',
-    query: reason ? { reason } : undefined,
-  });
-  const okStatus =
-    String(data?.status || '').toLowerCase() === 'success' ||
-    /cancel/i.test(String(data?.message || ''));
-  if (!okStatus) {
-    throw new Error(data?.message || 'Zoho did not cancel the leave.');
+
+  // Prefer leave-tracker cancel; fall back to forms cancelLeave (same record ids).
+  try {
+    const data = await zohoLeaveTracker(`/leaves/records/cancel/${encodeURIComponent(leaveId)}`, {
+      method: 'PATCH',
+      query: reason ? { reason } : undefined,
+    });
+    const okStatus =
+      String(data?.status || '').toLowerCase() === 'success' ||
+      /cancel/i.test(String(data?.message || ''));
+    if (okStatus) {
+      return {
+        cancelled: true,
+        leave_id: leaveId,
+        message: data.message || 'Leave Cancelled',
+        cancel_source: 'leavetracker',
+      };
+    }
+  } catch {
+    /* try forms */
   }
-  return { cancelled: true, leave_id: leaveId, message: data.message || 'Leave Cancelled' };
+
+  const form = { recordId: leaveId };
+  if (reason) form.reason = reason;
+  const data = await zoho('/forms/leave/cancelLeave', { method: 'POST', form });
+  if (data?.response?.status === 0 || /cancel/i.test(String(data?.response?.message || ''))) {
+    return {
+      cancelled: true,
+      leave_id: leaveId,
+      message: data.response?.message || 'Leave Cancelled',
+      cancel_source: 'forms',
+    };
+  }
+  throw new Error(zohoError(data) || 'Zoho did not cancel the leave.');
 }
 
 function matchLeaveType(types, leaveTypeName) {
@@ -688,6 +1031,7 @@ Usage:
   node leave_tool.js find-employee --email <email>
   node leave_tool.js list-types --email <email>
   node leave_tool.js list-leaves --email <email> [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--status PENDING|APPROVED]
+      (default window: today-14d → today+6m; uses leave-tracker then forms fallback)
   node leave_tool.js preview-leave --email <email> --leave-type <name> --from YYYY-MM-DD [--to YYYY-MM-DD] [--half-day first|second] [--reason ...]
   node leave_tool.js apply-leave  --email <email> --leave-type <name> --from YYYY-MM-DD [--to YYYY-MM-DD] [--half-day first|second] [--reason ...]
   node leave_tool.js preview-cancel --email <email> --leave-id <zohoLeaveId> [--from YYYY-MM-DD] [--to YYYY-MM-DD]
@@ -761,7 +1105,14 @@ async function main() {
       const employee = await findEmployeeByEmail(values.email);
       if (!employee) fail(`No Zoho employee found for ${values.email}`);
       const leave_types = await getLeaveTypes(employee.recordId);
-      ok({ command, employee, leave_types });
+      ok({
+        command,
+        employee,
+        leave_types,
+        teams_message: formatLeaveTypesForTeams(leave_types),
+        agent_instruction:
+          'Paste teams_message as normal chat text (verbatim). NEVER wrap it in ``` code fences (that makes monospace). Do not rebuild as 1. / - / • lists.',
+      });
       return;
     }
 
@@ -773,13 +1124,25 @@ async function main() {
         to: values.to,
         status: values.status,
       });
-      ok({
+      const payload = {
         command,
-        ...result,
+        employee: result.employee,
+        from: result.from,
+        to: result.to,
+        statuses: result.statuses,
+        source: result.source,
+        leaves: result.leaves,
+        count: result.leaves.length,
+        teams_message: formatLeavesForTeams(result.leaves),
+        agent_instruction:
+          'Paste teams_message as normal chat text (verbatim, keep blank lines). NEVER wrap in ``` code fences (monospace). Do NOT rebuild with 1. / - / • lists — Teams glues them and users misread leave types.',
         hint: result.leaves.length
           ? 'Ask which leave to cancel, then run preview-cancel with --leave-id, then cancel-leave only after yes.'
-          : 'No matching leaves in this date range.',
-      });
+          : 'No matching Pending/Approved leaves in this date range. If apply just reported a conflict, say you could not find a cancellable request in Zoho via list-leaves — do not invent one.',
+      };
+      // Help diagnose Zoho quirks when the list is unexpectedly empty.
+      if (!result.leaves.length) payload.debug = result.debug;
+      ok(payload);
       return;
     }
 
@@ -901,7 +1264,28 @@ async function main() {
           message,
         });
       } else {
-        fail(result.error || 'Zoho did not accept the leave.');
+        const errText = result.error || 'Zoho did not accept the leave.';
+        let conflicting = [];
+        try {
+          const listed = await listLeaves({
+            email: values.email,
+            from: plan.from,
+            to: plan.to,
+          });
+          conflicting = listed.leaves.filter((l) =>
+            rangesOverlap(l.from, l.to || l.from, plan.from, plan.to)
+          );
+        } catch {
+          /* listing is best-effort enrichment */
+        }
+        if (conflicting.length) {
+          fail(
+            `${errText} Matching leave(s) from list-leaves: ${conflicting
+              .map((l) => `${l.leave_type || 'Leave'} ${l.from}→${l.to} (id ${l.id}, ${l.status || 'status?'})`)
+              .join('; ')}. Offer to cancel via preview-cancel / cancel-leave.`
+          );
+        }
+        fail(errText);
       }
       return;
     }

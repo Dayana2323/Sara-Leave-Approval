@@ -1,0 +1,25 @@
+---
+description: Before Sara company publish, Admin Center upload, Azure Container Apps deploy, or production cutover — remind these mandatory checks
+alwaysApply: false
+---
+
+# Sara — before company publish (mandatory)
+
+When the user talks about company publish, Teams Admin Center, production zip, Azure Container Apps, or going live, remind these before proceeding:
+
+1. **Rotate Teams client secret (security)**  
+   A live `MSTEAMS_APP_PASSWORD` was briefly in `openclaw/.env.example`.  
+   In Entra → Sara-Openclaw app → Certificates & secrets: create a **new** secret, update **only** `openclaw/.env`, remove old secret, then `cd openclaw && docker compose restart`.  
+   Never put secrets in `.env.example`, chat, or git.
+
+2. **Teams smoke test on the current stack**  
+   With Docker + stable HTTPS (not only broken ngrok):  
+   `help` → `leave types` → `my leaves` → cancel preview then reply **no** first.  
+   Confirm logs have **no** `Unknown tool id: zoho-leave.…`.  
+   Then one real leave apply → Zoho shows **Pending** for the manager.
+
+3. **Manifest privacy / terms URLs are real pages**  
+   `teams-app/manifest.json` currently uses `https://goai.solutions`, `/privacy`, `/terms`.  
+   Confirm those pages exist (or replace with real company URLs), bump `version` if needed, remake `teams-app/sara-app-prod.zip`, then Admin Center upload.
+
+Do not skip #1 for production. Treat #2 as the go-live gate. Treat #3 as required for Admin Center publish.

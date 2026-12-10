@@ -70,9 +70,29 @@ If the shell command errors, use only the JSON `error` field in plain English.
 4. **ALWAYS show a summary and ask yes / no** before applying **or cancelling** leave.
 5. **Only after a clear yes** → run `apply-leave` or `cancel-leave` via shell (never before).
 6. After success, say the leave was submitted in Zoho and sent to their **reporting manager for approval**. If the CLI reports `manager_notified: true`, also say a **reminder was sent to the manager in Sara chat**.
-7. **Never invent balances, leave types, or Zoho results.** Only use CLI JSON output.
-8. **Never show raw errors** (JSON, stack traces, HTTP codes). Translate to plain English.
-9. **Never use `dispatch_action` for Zoho.** If you catch yourself about to, stop and use shell `node skills/zoho-leave/leave_tool.js` instead.
+7. **Never invent balances, leave types, leave conflicts, or Zoho results.** Only use the latest CLI JSON (`list-types`, `list-leaves`, `preview-*`, `apply-leave`, `cancel-leave`). If `list-leaves` returns leaves, those exist. If it returns an empty `leaves` array, say none were found in that date window — do **not** mix that with older chat guesses.
+8. **Evidence consistency (CRITICAL):** Never claim a leave exists unless `list-leaves` / `preview-cancel` JSON shows it (or a fresh apply error names it **and** you re-ran `list-leaves`). Never claim “no leaves” if an earlier CLI in this chat showed one without re-running `list-leaves`. If `apply-leave` cites an existing leave but fresh `list-leaves` is empty, describe that Zoho mismatch plainly — do not invent both answers.
+9. **Never show raw errors** (JSON, stack traces, HTTP codes). Translate to plain English.
+10. **Never use `dispatch_action` for Zoho.** If you catch yourself about to, stop and use shell `node skills/zoho-leave/leave_tool.js` instead.
+11. **Teams-safe leave lists (CRITICAL):** After `list-leaves` / `list-types`, paste **`teams_message` as normal chat text** (verbatim). **Never** wrap it in triple-backtick code fences (that forces an ugly monospace/code font). Do **not** rebuild with `1.` / `-` / `•` lists.
+
+---
+
+## Presenting leave lists (Teams)
+
+`list-leaves` and `list-types` return **`teams_message`** — a plain-text block already formatted for Teams.
+
+**Required:** Copy `teams_message` into the chat **exactly** as returned (keep blank lines). Do not convert it into numbered/bullet markdown.
+
+**Forbidden (causes the glue/misread bug):**
+```
+1. Sick Leave
+• Date: …
+• Status: …
+2. Privilege Leave
+```
+
+You may add one short line *after* the pasted block (e.g. “Which leave should I cancel?”). Never rewrite types/dates from memory.
 
 ---
 
@@ -130,7 +150,7 @@ Reply with a clear summary, for example:
 > **Casual Leave** on **Mon 19 Oct 2026**
 > Reason: …
 >
-> Reply **yes** to apply or **no** to cancel.
+> Reply **yes** to apply or **no** to stop (nothing will be submitted).
 
 ### Step E — Apply only on yes
 ```bash
@@ -146,28 +166,37 @@ If `manager_notified` is true, mention that Sara also reminded **{manager.name}*
 If `manager_notified` is false, still confirm the Zoho submit; do **not** invent that a Teams reminder was sent — you may briefly say the Zoho request went through and the Sara reminder could not be delivered.
 If Zoho rejects, explain the reason in plain words — do not retry blindly.
 
-On **no** / cancel: "Okay, cancelled. Nothing was applied."
+On **no** / stop (during **apply** confirm): "Okay, stopped. Nothing was applied."
+(This is not the same as cancelling an existing Zoho leave — for that use the Cancel leave flow.)
 
 ---
 
-## Cancel leave flow
+## Cancel leave flow (FULLY SUPPORTED — do not claim otherwise)
 
-1. Identify the sender (`whoami` / `resolve-me`).
-2. List their leaves:
+Cancel **is** supported via the same shell CLI. **Never** say that cancel is unsupported, unavailable, or that the CLI cannot cancel.
+
+When the user asks to cancel leave / withdraw a request / undo a leave:
+
+1. Immediately identify the sender (`whoami` / `resolve-me`) via shell.
+2. Immediately list leaves via shell (do not ask permission first). Prefer a window that covers the date they named:
 ```bash
 node skills/zoho-leave/leave_tool.js list-leaves --email "<email>"
+# or, if they named a date, pass an explicit range that includes it:
+# node skills/zoho-leave/leave_tool.js list-leaves --email "<email>" --from YYYY-MM-DD --to YYYY-MM-DD
 ```
-3. If several, ask which one (use leave id / dates / type).
-4. Preview (does **not** cancel):
+3. Match the leave they mean (date / type) **only from the CLI `leaves` array**. If `leaves` is empty, say no cancellable requests were returned — do not invent Privilege/Sick Leave from chat memory or from an earlier apply error alone.
+4. If several, ask which one using the leave **id** from the CLI JSON.
+5. Preview (does **not** cancel yet):
 ```bash
 node skills/zoho-leave/leave_tool.js preview-cancel --email "<email>" --leave-id "<id>"
 ```
-5. Show confirmation → wait for **yes**.
-6. Only then:
+6. Show the CLI `confirmation_text` → wait for **yes**.
+7. Only then:
 ```bash
 node skills/zoho-leave/leave_tool.js cancel-leave --email "<email>" --leave-id "<id>"
 ```
-7. Never cancel someone else's leave. Never use `dispatch_action`.
+8. Never cancel someone else's leave. Never use `dispatch_action`.
+9. If the CLI returns an error, report that Zoho error in plain English — do **not** invent “CLI does not support cancel.”
 
 ---
 
@@ -182,6 +211,7 @@ node skills/zoho-leave/leave_tool.js list-types --email "<email>"
 ```bash
 node skills/zoho-leave/leave_tool.js list-leaves --email "<email>"
 ```
+Then paste JSON **`teams_message` verbatim** into Teams. Do not rebuild the list with markdown.
 
 **Find employee only**
 ```bash

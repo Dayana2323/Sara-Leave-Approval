@@ -49,9 +49,14 @@ node skills/zoho-leave/leave_tool.js list-types --email "person@company.com"
 ```
 
 ### 5. list-leaves — Pending/Approved requests
+Default window is **today−14 days → today+6 months** (override with `--from` / `--to`). Uses Zoho leave-tracker, then forms API fallback so apply-conflict leaves stay findable for cancel.
 ```bash
 node skills/zoho-leave/leave_tool.js list-leaves --email "person@company.com"
+node skills/zoho-leave/leave_tool.js list-leaves --email "person@company.com" --from 2026-12-01 --to 2026-12-31
 ```
+Trust only the JSON `leaves` array. Never claim a leave exists or does not exist without this command (or `preview-cancel`) in the current turn.
+
+**Present in Teams:** paste **`teams_message` as normal message text** (not inside ``` code fences). Do not rebuild with `1.` / `-` / `•` lists. Example shape: `(1) **Sick Leave** · 07-Dec-2026 · Approved` then a line `**Reason:** …` when present.
 
 ### 6. preview-leave (does NOT submit)
 ```bash
@@ -98,7 +103,8 @@ On success the tool also tries to message the employee's **reporting manager** i
 - Invoke **only** via shell: `node skills/zoho-leave/leave_tool.js ...` — never `dispatch_action` / `zoho-leave.*`.
 - Always preview + ask yes/no before `apply-leave` or `cancel-leave`.
 - Refuse applying or cancelling leave for someone else.
-
+- Cancel **is supported** (`list-leaves` → `preview-cancel` → `cancel-leave`). Never tell the user cancel is unsupported.
+- **Evidence:** Never say a leave exists unless `list-leaves`/`preview-cancel` JSON shows it. Never say there are no leaves if a prior CLI showed one without re-running `list-leaves`. If apply cites a conflict but `list-leaves` is empty, describe that mismatch — do not invent both answers.
 - Report that approval happens in Zoho for the reporting manager.
 - If `manager_notified` is true, tell the employee a Sara chat reminder went to the manager.
-- If shell fails, report the CLI error plainly; do not invent “Zoho unavailable” / “system limitation”.
+- If shell fails, report the CLI error plainly; do not invent “Zoho unavailable” / “system limitation” / “CLI cannot cancel”.

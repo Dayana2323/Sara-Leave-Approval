@@ -324,7 +324,7 @@
       <p style="margin:0.6rem 0 0;color:var(--muted);font-size:0.88rem;">
         <strong>Updated 7 Dec 2026 (laptop prove working):</strong>
         Steps <strong>1–6</strong> complete · Teams-managed bot <strong>Sara-Openclaw</strong> · Docker OpenClaw + ngrok · Sara replies in Teams.
-        Still open: Step 7 Docker + Cloudflare Tunnel (you; admin only if no server/domain), fix <code>example.com</code> + remake zip (8), Admin Center publish + Zoho Pending proof + announce (9).
+        Still open: Step 7 Azure Container Apps (like Pari; admin only if no Azure subscription), fix privacy/terms URLs + remake zip (8), Admin Center publish + Zoho Pending proof + announce (9).
       </p>
       <div class="progress-actions">
         <button type="button" id="reset-progress">Reset leftover ticks</button>
@@ -371,7 +371,7 @@
         <a class="status-row" href="#step-7" data-step="7">
           <span class="title">Step 7 — Real internet address</span>
           <span><span class="pct-label">20%</span><span class="pill notdone">Not done</span></span>
-          <span class="left"><strong>Left to 100%:</strong> Docker on always-on host + Cloudflare Tunnel + update Bot endpoint</span>
+          <span class="left"><strong>Left to 100%:</strong> Azure Container Apps deploy + update Bot endpoint</span>
         </a>
         <a class="status-row" href="#step-8" data-step="8">
           <span class="title">Step 8 — Teams package (zip)</span>
@@ -439,7 +439,7 @@
           <tr><td>4 Zoho</td><td><span class="pill keep">Keep</span></td><td><span class="pill done">100% Done</span></td></tr>
           <tr><td>5 OpenClaw build</td><td><span class="pill change">Change</span> OpenClaw + skill + rules</td><td><span class="pill done">100% Done</span></td></tr>
           <tr><td>6 Laptop / Teams prove</td><td><span class="pill change">Change</span> Docker + ngrok</td><td><span class="pill done">100% Done</span></td></tr>
-          <tr><td>7 Real HTTPS host</td><td><span class="pill change">Change</span> Docker + Cloudflare Tunnel</td><td><span class="pill notdone">20% Not done</span></td></tr>
+          <tr><td>7 Real HTTPS host</td><td><span class="pill change">Change</span> Azure Container Apps (Pari)</td><td><span class="pill notdone">20% Not done</span></td></tr>
           <tr><td>8 Teams zip</td><td><span class="pill keep">Keep · finish</span></td><td><span class="pill partial">70% Partial</span></td></tr>
           <tr><td>9 Publish</td><td><span class="pill keep">Keep · finish</span></td><td><span class="pill notdone">15% Not done</span></td></tr>
         </tbody>
@@ -753,11 +753,11 @@ docker compose up -d --build --force-recreate</pre>
         <div class="pills">
           <span class="pill you">You</span>
           <span class="pill admin">Admin may help</span>
-          <span class="pill change">Docker + Cloudflare Tunnel</span>
+          <span class="pill change">Azure Container Apps</span>
           <span class="pill notdone step-pct" data-step="7">20% Not done</span>
         </div>
       </div>
-      <p><strong>In simple words:</strong> Replace temporary ngrok with a stable HTTPS URL. Chosen path: <strong>OpenClaw in Docker</strong> + <strong>Cloudflare Tunnel</strong> (same idea as Pari). Teams must reach <code>https://YOUR-STABLE-HOST/api/messages</code> → host port <strong>3979</strong>.</p>
+      <p><strong>In simple words:</strong> Replace temporary ngrok with a stable HTTPS URL. Chosen path (same as Pari): <strong>Docker image → Azure Container Apps</strong> with external ingress on port <strong>3979</strong>. Azure gives the permanent HTTPS hostname — <strong>no Cloudflare</strong>, no DIY VM.</p>
       <div class="callout left" data-tracker="7">
         <div class="gap-head">
           <span class="already">Already done: 20%</span>
@@ -765,12 +765,12 @@ docker compose up -d --build --force-recreate</pre>
         </div>
         <strong>Only remaining work (tick to reach 100%):</strong>
         <ul class="track-list">
-          <li><label><input type="checkbox" class="track-check" data-step="7" data-id="7a" /> <span class="pill you" style="margin-right:0.35rem">You</span> Run OpenClaw with Docker on an always-on host (not only a sleeping laptop)</label></li>
-          <li><label><input type="checkbox" class="track-check" data-step="7" data-id="7b" /> <span class="pill you" style="margin-right:0.35rem">You</span> Create Cloudflare Tunnel → public hostname → <code>HTTP</code> → <code>localhost:3979</code> and keep <code>cloudflared</code> running</label></li>
-          <li><label><input type="checkbox" class="track-check" data-step="7" data-id="7c" /> <span class="pill you" style="margin-right:0.35rem">You</span> Developer Portal → Sara-Openclaw → Bot endpoint = <code>https://YOUR-STABLE-HOST/api/messages</code> · stop ngrok · prove Teams <code>help</code></label></li>
+          <li><label><input type="checkbox" class="track-check" data-step="7" data-id="7a" /> <span class="pill you" style="margin-right:0.35rem">You</span> Run <code>az login</code> + <code>./deploy-azure.sh</code> from <code>openclaw/</code></label></li>
+          <li><label><input type="checkbox" class="track-check" data-step="7" data-id="7b" /> <span class="pill you" style="margin-right:0.35rem">You</span> Copy the printed Azure URL (<code>https://sara-bot.…azurecontainerapps.io/api/messages</code>)</label></li>
+          <li><label><input type="checkbox" class="track-check" data-step="7" data-id="7c" /> <span class="pill you" style="margin-right:0.35rem">You</span> Developer Portal → Sara-Openclaw → Bot endpoint = that Azure URL · stop ngrok · prove Teams <code>help</code></label></li>
         </ul>
       </div>
-      <p style="color:var(--muted);font-size:0.92rem;"><strong>Already finished (do not re-do):</strong> Laptop path works with <strong>ngrok → localhost:3979</strong> + Developer Portal endpoint (~20%). Production Docker + Cloudflare Tunnel still open.</p>
+      <p style="color:var(--muted);font-size:0.92rem;"><strong>Already finished (do not re-do):</strong> Laptop path works with <strong>ngrok → localhost:3979</strong> + Developer Portal endpoint (~20%). Azure Container Apps production deploy still open.</p>
 
       <h3>Who does what</h3>
       <table>
@@ -778,63 +778,43 @@ docker compose up -d --build --force-recreate</pre>
         <tbody>
           <tr>
             <td><span class="pill you">You</span></td>
-            <td>Copy <code>openclaw/</code> + real <code>.env</code> to the host · <code>docker compose up -d --build</code> · create/run Cloudflare Tunnel · set Developer Portal Bot endpoint · stop ngrok · test <code>help</code> in Teams</td>
+            <td><code>az login</code> · <code>./deploy-azure.sh</code> · set Developer Portal Bot endpoint to the Azure URL · stop ngrok · test <code>help</code> in Teams</td>
           </tr>
           <tr>
             <td><span class="pill admin">Ask admin</span></td>
-            <td>Only if you cannot do it yourself: always-on VM/server access · company domain on Cloudflare · Zero Trust / tunnel permission · DNS for e.g. <code>sara.yourcompany.com</code></td>
+            <td>Only if you cannot do it yourself: Azure subscription / Contributor rights to create Container Apps + ACR (same pattern as Pari)</td>
           </tr>
         </tbody>
       </table>
 
-      <h3><span class="pill you">You</span> — A. Run the bot with Docker</h3>
+      <h3><span class="pill you">You</span> — A. Deploy with Azure Container Apps</h3>
       <ol class="steps">
-        <li>Put <code>openclaw/</code> on an always-on host (example <code>/opt/sara</code>). Include the real <code>.env</code> (never commit it).</li>
-        <li>On that host:
-<pre>cd /opt/sara
-chmod 700 data/client data/state data/agents
-docker compose up -d --build
-docker compose ps
-docker compose logs -f</pre>
+        <li>Ensure <code>openclaw/.env</code> is filled (never commit it).</li>
+        <li>
+<pre>export PATH="$HOME/Library/Python/3.9/bin:$PATH"
+cd ~/Desktop/sara-leave-bot/openclaw
+az login
+./deploy-azure.sh</pre>
         </li>
-        <li>Confirm container is <strong>Up</strong> and port <strong>3979</strong> is listening. A bare POST to <code>http://127.0.0.1:3979/api/messages</code> may return <code>401</code> — that still means the webhook is alive.</li>
+        <li>Script builds/pushes the image and creates <code>sara-bot</code> with external ingress on <strong>3979</strong>. Copy the printed Teams endpoint URL.</li>
       </ol>
 
-      <h3><span class="pill you">You</span> — B. Public HTTPS with Cloudflare Tunnel</h3>
-      <ol class="steps">
-        <li>Open <a href="https://one.dash.cloudflare.com/" target="_blank" rel="noopener">Cloudflare Zero Trust</a> → <em>Networks</em> → <em>Tunnels</em> → Create a tunnel</li>
-        <li>Connector: <strong>Cloudflared</strong> · name e.g. <code>sara-production</code></li>
-        <li>Install/run the connector <strong>on the same host as Docker</strong> (use the dashboard token / install command). Prefer a system service so it survives reboot.</li>
-        <li>Add a <strong>Public Hostname</strong>:
-          <ul class="sub">
-            <li>Hostname: e.g. <code>sara.yourcompany.com</code></li>
-            <li>Type: <strong>HTTP</strong></li>
-            <li>URL: <code>localhost:3979</code></li>
-          </ul>
-        </li>
-        <li>Test: <code>https://sara.yourcompany.com/api/messages</code> should reach OpenClaw (again, <code>401</code> without a Teams JWT is OK).</li>
-      </ol>
-
-      <h3><span class="pill you">You</span> — C. Point Teams at Cloudflare (not ngrok)</h3>
+      <h3><span class="pill you">You</span> — B. Point Teams at Azure (not ngrok)</h3>
       <ol class="steps">
         <li>Open <a href="https://dev.teams.microsoft.com/" target="_blank" rel="noopener">dev.teams.microsoft.com</a></li>
         <li><em>Tools</em> → <em>Bot management</em> → <strong>Teams-managed bots</strong> → <strong>Sara-Openclaw</strong></li>
-        <li><strong>Bot endpoint address:</strong>
-          <ul class="sub"><li><code>https://sara.yourcompany.com/api/messages</code></li></ul>
-        </li>
+        <li><strong>Bot endpoint address:</strong> the URL from the script (…<code>azurecontainerapps.io/api/messages</code>)</li>
         <li>Save · <strong>stop ngrok</strong> · in Teams send <code>help</code></li>
       </ol>
 
       <div class="callout admin">
         <strong>Ask admin (only if blocked):</strong>
-        “Please give me an always-on VM (or equivalent), Cloudflare access for domain &lt;company-domain&gt;, and permission to create a Zero Trust tunnel hostname like sara.&lt;company-domain&gt; pointing to our Sara OpenClaw host on port 3979.”
+        “Please give me Contributor access on an Azure subscription so I can deploy Sara as a Container App (external ingress, port 3979), same as Pari.”
       </div>
       <div class="callout warn">
-        <strong>Chosen stack:</strong> Docker for the bot · Cloudflare Tunnel for public HTTPS · Developer Portal for the messaging URL (no Azure Bot resource).
-        Laptop + Cloudflare alone is more stable than free ngrok, but Sara still dies if the laptop sleeps — use an always-on host for true Step 7.
-        Keep mounting only <code>data/state</code>, <code>logs</code>, <code>agents</code>, <code>client</code> (not all of <code>data/</code>).
+        <strong>Chosen stack:</strong> Docker image · Azure Container Apps (permanent HTTPS) · Developer Portal for the messaging URL (no Azure Bot resource for the URL). No Cloudflare Tunnel.
       </div>
-      <div class="check"><strong>Done when:</strong> Teams messages get replies with ngrok stopped, and without needing your laptop awake (always-on host).</div>
+      <div class="check"><strong>Done when:</strong> Teams messages get replies with ngrok stopped, and without needing your laptop awake.</div>
     </article>
 
     <!-- STEP 8 -->
@@ -941,7 +921,7 @@ zip -X sara-app-prod.zip manifest.json color.png outline.png</pre>
           <tr data-step="4"><td>4 — Zoho</td><td class="order-pct">100%</td><td><span class="pill done order-status">Done · keep</span></td><td class="order-left">Complete</td></tr>
           <tr data-step="5"><td>5 — OpenClaw Sara build</td><td class="order-pct">100%</td><td><span class="pill done order-status">Done · keep</span></td><td class="order-left">Complete</td></tr>
           <tr data-step="6"><td>6 — Laptop OpenClaw test</td><td class="order-pct">100%</td><td><span class="pill done order-status">Done · keep</span></td><td class="order-left">Complete</td></tr>
-          <tr data-step="7"><td>7 — Real HTTPS host</td><td class="order-pct">20%</td><td><span class="pill notdone order-status">Not done</span></td><td class="order-left">You: Docker + Cloudflare Tunnel + Bot endpoint (admin only if no server/domain)</td></tr>
+          <tr data-step="7"><td>7 — Real HTTPS host</td><td class="order-pct">20%</td><td><span class="pill notdone order-status">Not done</span></td><td class="order-left">You: Azure Container Apps + Bot endpoint (admin only if no Azure subscription)</td></tr>
           <tr data-step="8"><td>8 — Teams zip</td><td class="order-pct">70%</td><td><span class="pill partial order-status">Partial</span></td><td class="order-left">Fix example.com + remake production zip</td></tr>
           <tr data-step="9"><td>9 — Publish + Zoho pending proof</td><td class="order-pct">15%</td><td><span class="pill notdone order-status">Not done</span></td><td class="order-left">Pending in Zoho + Admin Center + announce</td></tr>
         </tbody>
@@ -949,7 +929,7 @@ zip -X sara-app-prod.zip manifest.json color.png outline.png</pre>
       <ol class="steps">
         <li>Prove leave is <strong>Pending</strong> in Zoho (<strong>Step 9</strong> first tick) while ngrok is still up</li>
         <li>Fix <code>example.com</code> + remake production zip (<strong>Step 8</strong>)</li>
-        <li><strong>Step 7</strong> (you): Docker on always-on host → Cloudflare Tunnel → Developer Portal Bot endpoint; ask admin only for server/domain/Cloudflare access if needed</li>
+        <li><strong>Step 7</strong> (you): <code>./deploy-azure.sh</code> → Developer Portal Bot endpoint; ask admin only for Azure subscription access if needed</li>
         <li>Admin Center publish + pilot + announce (<strong>Step 9</strong>)</li>
       </ol>
       <div class="callout ok">
