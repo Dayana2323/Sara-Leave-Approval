@@ -6,3 +6,7 @@ openclaw/data/
 
 .DS_Store
 *.zip
+
+# Pari artifacts kept locally, not in Sara repo
+Pari Document.pdf
+Pari working analysis/

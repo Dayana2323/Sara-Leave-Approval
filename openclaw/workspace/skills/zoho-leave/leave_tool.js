@@ -41,7 +41,7 @@ function loadDotEnv() {
 }
 loadDotEnv();
 
-// --- env helpers (Pari-style MSTEAMS_* with fallback to old Sara clientId/secret/tenantId) ---
+// --- env helpers (MSTEAMS_* with fallback to old Sara clientId/secret/tenantId) ---
 function env(name, ...fallbacks) {
   for (const k of [name, ...fallbacks]) {
     if (process.env[k]) return process.env[k];
@@ -155,7 +155,7 @@ async function findGraphUserByDisplayName(name) {
   return graphUserFromPayload(data.value?.[0]);
 }
 
-// --- Teams proactive messaging (Bot Framework; same pattern as Pari assignee alerts) ---
+// --- Teams proactive messaging (Bot Framework assignee alerts) ---
 let botFwCached = { token: null, expires: 0 };
 
 async function getBotFrameworkToken() {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy Sara to Azure Container Apps (Pari-style — permanent HTTPS, no Cloudflare).
+# Deploy Sara to Azure Container Apps (permanent HTTPS, no Cloudflare).
 # Prerequisites: az CLI logged in, Docker running, openclaw/.env filled.
 set -euo pipefail
 
@@ -7,10 +7,8 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
 # --- defaults (override with env) ---
-# Aligned with Pari's known host region (eastus). Pari's public URL is NOT a
-# subscription id and must not be reused as Sara's Teams endpoint:
-#   https://pari-bot.ambitiousocean-aee3e7c7.eastus.azurecontainerapps.io/api/messages
-# After admin grants subscription access: az account set --subscription <GUID>
+# Default region: eastus. After admin grants subscription access:
+#   az account set --subscription <GUID>
 LOCATION="${AZ_LOCATION:-eastus}"
 RG="${AZ_RESOURCE_GROUP:-sara-rg}"
 ACR_NAME="${AZ_ACR_NAME:-sarabotacr}"

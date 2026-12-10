@@ -329,7 +329,7 @@
 <body>
   <div class="wrap">
     <header class="hero">
-      <div class="eyebrow">Sara Leave Agent · OpenClaw (Pari style)</div>
+      <div class="eyebrow">Sara Leave Agent · OpenClaw</div>
       <h1>Pending steps to finish &amp; deploy Sara</h1>
       <p class="lead">
         Steps 1–6 are already done (bot identity, Zoho, OpenClaw build, laptop + ngrok test).
@@ -364,7 +364,7 @@
           <span class="left" data-left="b">Left: rotate secret + verify URLs + smoke test + remake zip</span>
         </a>
         <a class="status-row" href="#step-c" data-step="c">
-          <span class="title">C — Azure Container Apps (like Pari)</span>
+          <span class="title">C — Azure Container Apps (with OpenClaw)</span>
           <span><span class="pill pending" data-pill="c">Not done</span></span>
           <span class="left" data-left="c">Left: az login + ./deploy-azure.sh + update bot endpoint</span>
         </a>
@@ -394,7 +394,7 @@
         <li>Microsoft app / Teams-managed bot <strong>Sara-Openclaw</strong> created</li>
         <li>Secrets filled in <code>openclaw/.env</code> (Teams, Zoho, OpenRouter, gateway token)</li>
         <li>Graph permission so Sara can read the sender’s work email</li>
-        <li>OpenClaw Sara built like Pari (<code>openclaw/</code> + Zoho leave skill + <code>AGENTS.md</code>)</li>
+        <li>OpenClaw Sara (<code>openclaw/</code> + Zoho leave skill + <code>AGENTS.md</code>)</li>
         <li>Laptop Docker + ngrok path works — Sara replies to <code>help</code> in Teams</li>
         <li>Teams package exists (<code>teams-app/sara-app.zip</code>) and was sideloaded for personal testing</li>
       </ul>
@@ -405,7 +405,7 @@
       <div class="toc">
         <a href="#step-a">A — Prove leave is Pending in Zoho</a>
         <a href="#step-b">B — Fix example.com + remake production zip</a>
-        <a href="#step-c">C — Azure Container Apps (like Pari)</a>
+        <a href="#step-c">C — Azure Container Apps (with OpenClaw)</a>
         <a href="#step-d">D — Publish in Teams Admin Center</a>
         <a href="#final">Final “Sara is complete” checklist</a>
       </div>
@@ -566,7 +566,7 @@ zip -X sara-app-prod.zip manifest.json color.png outline.png</pre>
     <!-- STEP C -->
     <article id="step-c">
       <div class="step-head">
-        <h2>C. Deploy Sara on Azure Container Apps (like Pari)</h2>
+        <h2>C. Deploy Sara on Azure Container Apps (with OpenClaw)</h2>
         <div class="pills">
           <span class="pill you">You</span>
           <span class="pill admin">Admin if no Azure subscription</span>
@@ -576,7 +576,7 @@ zip -X sara-app-prod.zip manifest.json color.png outline.png</pre>
       <p class="simple">
         <strong>In simple words:</strong> Laptop + ngrok is fine for testing.
         For real use, deploy the same Docker image to <strong>Azure Container Apps</strong>
-        (what Pari used). Azure gives a permanent HTTPS URL — <strong>no Cloudflare</strong>, no DIY VM.
+        (Azure Container Apps). Azure gives a permanent HTTPS URL — <strong>no Cloudflare</strong>, no DIY VM.
       </p>
 
       <div class="track" data-tracker="c">
@@ -603,7 +603,7 @@ zip -X sara-app-prod.zip manifest.json color.png outline.png</pre>
         </ul>
       </div>
 
-      <h3>C1 — Deploy with the Pari-style script</h3>
+      <h3>C1 — Deploy with the Azure script</h3>
       <ol class="detail">
         <li>Ensure <code>openclaw/.env</code> is filled (never commit it, never paste secrets into chat).</li>
         <li>
@@ -623,7 +623,7 @@ az login
       <div class="callout admin">
         <strong>Ask admin only if you cannot do it yourself:</strong><br />
         “Please give me Contributor access on an Azure subscription (or create a Container App named
-        <code>sara-bot</code> with external ingress targeting port 3979), same pattern as Pari.”
+        <code>sara-bot</code> with external ingress targeting port 3979), .”
       </div>
 
       <h3>C2 — Point Teams at the Azure URL (not ngrok)</h3>
@@ -640,7 +640,7 @@ az login
       </ol>
 
       <div class="callout ok">
-        <strong>Chosen stack (same as Pari):</strong>
+        <strong>Chosen stack ():</strong>
         Docker image · Azure Container Apps (permanent HTTPS) ·
         Teams Developer Portal for the messaging URL (not an Azure Bot resource for the URL).
         No Cloudflare Tunnel.
@@ -751,8 +751,8 @@ az login
         <li>Zoho shows leave as <strong>Pending</strong> for the reporting manager.</li>
       </ol>
       <div class="callout ok">
-        <strong>Remember:</strong> Copy Pari’s hosting style (OpenClaw + Teams + tunnel).
-        Do <em>not</em> copy Pari’s “create immediately” habit — Sara must confirm first.
+        <strong>Remember:</strong> Use OpenClaw + Teams + a stable HTTPS host.
+        Sara must confirm first — never apply leave immediately.
       </div>
     </article>
 

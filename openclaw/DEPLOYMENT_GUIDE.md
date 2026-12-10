@@ -1,9 +1,9 @@
-# Sara — Leave Assistant Deployment (OpenClaw / Pari-style)
+# Sara — Leave Assistant Deployment (OpenClaw)
 
 Sara is an OpenClaw agent for **Microsoft Teams** that applies leave in **Zoho People**.  
 Manager approval stays in Zoho. Sara always asks **yes/no** before submitting.
 
-This folder mirrors Pari’s OpenClaw hosting shape (gateway + Teams webhook + workspace + skill), **not** Pari’s PACA card rules.
+This folder uses the OpenClaw hosting shape (gateway + Teams webhook + workspace + skill) for Sara’s leave workflow only.
 
 ---
 
@@ -73,7 +73,7 @@ node workspace/skills/zoho-leave/leave_tool.js help
 # node workspace/skills/zoho-leave/leave_tool.js find-employee --email you@company.com
 ```
 
-Docker (like Pari):
+Docker:
 
 ```bash
 # OpenClaw requires private perms on credential/state dirs
@@ -93,10 +93,10 @@ In [dev.teams.microsoft.com](https://dev.teams.microsoft.com/) → Sara app → 
 
 ---
 
-## Production (Azure Container Apps — same as Pari)
+## Production (Azure Container Apps)
 
 **Do not use Cloudflare Tunnel or a DIY always-on VM** unless your company requires it.  
-Pari’s production path is: **Docker image → Azure Container Apps → external ingress on port 3979**.  
+Sara’s production path is: **Docker image → Azure Container Apps → external ingress on port 3979**.  
 Azure provisions a permanent HTTPS hostname automatically.
 
 ### One-command deploy
@@ -121,15 +121,13 @@ The script prints:
 2. **Stop ngrok** (laptop tunnel is no longer the production endpoint).
 3. Prove in Teams: `help`, then a leave request → yes → Zoho shows **Pending**.
 
-Do **not** create or rely on an Azure Bot resource for the messaging URL — same as Pari.  
+Do **not** create or rely on an Azure Bot resource for the messaging URL.  
 Laptop + `docker compose` + ngrok remains fine for **local testing only**.
 
 ---
 
-## What not to copy from Pari
+## Sara safety rules
 
-- PACA API keys, card create/update/move commands, or “create immediately” habits.
-- Pari’s Teams App ID / tenant IDs.
-- Hardcoded teammate conversation directories.
-
-Sara must **preview + confirm** before `apply-leave`.
+- Do not reuse unrelated Teams App IDs / tenant IDs from other bots.
+- Do not hardcode teammate conversation directories.
+- Sara must **preview + confirm** before `apply-leave`.

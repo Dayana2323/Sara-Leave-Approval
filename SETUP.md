@@ -2,7 +2,7 @@
 
 Sara lets employees type `@Sara apply casual leave on 19 October` in Teams. She works out who they are from Teams, finds them in Zoho People, confirms with them, and submits the leave. Zoho then sends it to their reporting manager for approval.
 
-**OpenClaw path (Pari-style, freer/faster):** the new agent lives in [`openclaw/`](./openclaw/). Keep Microsoft + Zoho setup below; change only the *brain* to OpenClaw + `AGENTS.md` + Zoho skill. See [`openclaw/README.md`](./openclaw/README.md) and the HTML guide `OpenClaw-Sara-Simple-Guide copy 2.html`.
+**OpenClaw path (recommended):** the new agent lives in [`openclaw/`](./openclaw/). Keep Microsoft + Zoho setup below; change only the *brain* to OpenClaw + `AGENTS.md` + Zoho skill. See [`openclaw/README.md`](./openclaw/README.md) and the HTML guide `OpenClaw-Sara-Simple-Guide copy 2.html`.
 
 **Never paste passwords, secrets or tokens into chat, email or Cursor prompts.** They go only in the `.env` file on the server.
 
@@ -24,7 +24,7 @@ Sara lets employees type `@Sara apply casual leave on 19 October` in Teams. She 
 
 ## Step 1 – Create the bot identity (Entra + Teams Developer Portal, ~15 min)
 
-**Pari-style:** do **not** use an Azure Bot resource for the messaging endpoint. Create the bot and set the endpoint in the [Teams Developer Portal](https://dev.teams.microsoft.com/) only.
+**Important:** do **not** use an Azure Bot resource for the messaging endpoint. Create the bot and set the endpoint in the [Teams Developer Portal](https://dev.teams.microsoft.com/) only.
 
 1. In **Microsoft Entra ID → App registrations**, create (or open) Sara’s app. Note the **App (client) ID** and **Tenant ID**. Create a **client secret** (copy the Value once).
 2. In that app's **API permissions**, add **Microsoft Graph → Application → User.Read.All**, then click **Grant admin consent**. (This lets Sara look up the sender's email.)
