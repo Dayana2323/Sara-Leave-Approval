@@ -56,26 +56,27 @@ node skills/zoho-leave/leave_tool.js list-leaves --email "person@company.com" --
 ```
 Trust only the JSON `leaves` array. Never claim a leave exists or does not exist without this command (or `preview-cancel`) in the current turn.
 
-**Present in Teams:** paste **`teams_message` as normal message text** (not inside ``` code fences). Do not rebuild with `1.` / `-` / `•` lists. Example shape: `(1) **Sick Leave** · 07-Dec-2026 · Approved` then a line `**Reason:** …` when present.
+**Present in Teams:** paste **`teams_message` as normal message text** (not inside ``` code fences). Keep CLI numbering. Example shape: `1) **Sick Leave** · 07-Dec-2026 · Approved` then an indented `Reason: …` when present. Do not rebuild with markdown `1.` / `-` / `•` lists.
 
 ### 6. preview-leave (does NOT submit)
 ```bash
 node skills/zoho-leave/leave_tool.js preview-leave \
   --email "person@company.com" \
-  --leave-type "Casual Leave" \
+  --leave-type "Privilege Leave" \
   --from 2026-10-19 \
   --to 2026-10-19 \
   --half-day first \
   --reason "Personal"
 ```
 
-### 7. apply-leave (ONLY after user says yes)
+### 7. apply-leave (ONLY after user says yes — requires `--confirmed yes`)
 ```bash
 node skills/zoho-leave/leave_tool.js apply-leave \
   --email "person@company.com" \
-  --leave-type "Casual Leave" \
+  --leave-type "Privilege Leave" \
   --from 2026-10-19 \
-  --to 2026-10-19
+  --to 2026-10-19 \
+  --confirmed yes
 ```
 
 ### 8. preview-cancel (does NOT cancel)
@@ -85,12 +86,13 @@ node skills/zoho-leave/leave_tool.js preview-cancel \
   --leave-id "140333000000564013"
 ```
 
-### 9. cancel-leave (ONLY after user says yes)
+### 9. cancel-leave (ONLY after user says yes — requires `--confirmed yes`)
 ```bash
 node skills/zoho-leave/leave_tool.js cancel-leave \
   --email "person@company.com" \
   --leave-id "140333000000564013" \
-  --reason "Plans changed"
+  --reason "Plans changed" \
+  --confirmed yes
 ```
 
 ## Required env
@@ -102,9 +104,13 @@ On success the tool also tries to message the employee's **reporting manager** i
 ## Critical rules for the agent
 - Invoke **only** via shell: `node skills/zoho-leave/leave_tool.js ...` — never `dispatch_action` / `zoho-leave.*`.
 - Always preview + ask yes/no before `apply-leave` or `cancel-leave`.
+- `apply-leave` / `cancel-leave` **require** `--confirmed yes` (CLI refuses without it). Pass only after the user says yes.
 - Refuse applying or cancelling leave for someone else.
-- Cancel **is supported** (`list-leaves` → `preview-cancel` → `cancel-leave`). Never tell the user cancel is unsupported.
+- Cancel **is supported** (`list-leaves` → `preview-cancel` → `cancel-leave --confirmed yes`). Never tell the user cancel is unsupported / system limitation / ask HR.
 - **Evidence:** Never say a leave exists unless `list-leaves`/`preview-cancel` JSON shows it. Never say there are no leaves if a prior CLI showed one without re-running `list-leaves`. If apply cites a conflict but `list-leaves` is empty, describe that mismatch — do not invent both answers.
 - Report that approval happens in Zoho for the reporting manager.
 - If `manager_notified` is true, tell the employee a Sara chat reminder went to the manager.
-- If shell fails, report the CLI error plainly; do not invent “Zoho unavailable” / “system limitation” / “CLI cannot cancel”.
+- If `manager_notified` is false, Zoho submit still succeeded — say approval stays in Zoho; do not invent that a Teams reminder was sent.
+- “Casual leave” maps to **Privilege Leave** when Casual is not in Zoho.
+- Apply confirm copy uses **yes to apply / no to stop** (not “no to cancel”).
+- If shell fails, report the CLI error plainly; do not invent “Zoho unavailable” / “system limitation” / “CLI cannot cancel”. Never retry the identical command more than twice.

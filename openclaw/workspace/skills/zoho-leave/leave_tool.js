@@ -163,23 +163,36 @@ async function getBotFrameworkToken() {
   const tenantId = MS_TENANT_ID();
   const clientId = MS_APP_ID();
   const clientSecret = MS_APP_PASSWORD();
-  if (!tenantId || !clientId || !clientSecret) {
+  if (!clientId || !clientSecret) {
     throw new Error('Missing Microsoft credentials for Teams messaging.');
   }
-  const res = await fetch(`https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      client_id: clientId,
-      client_secret: clientSecret,
-      grant_type: 'client_credentials',
-      scope: 'https://api.botframework.com/.default',
-    }),
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(`Teams bot sign-in failed: ${data.error_description || res.status}`);
-  botFwCached = { token: data.access_token, expires: Date.now() + data.expires_in * 1000 };
-  return botFwCached.token;
+  // Prefer the Bot Framework authority (works for proactive 1:1 creates).
+  // Fall back to tenant authority for single-tenant apps.
+  const authorities = [
+    'https://login.microsoftonline.com/botframework.com/oauth2/v2.0/token',
+    tenantId ? `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token` : null,
+  ].filter(Boolean);
+
+  let lastErr = 'Teams bot sign-in failed';
+  for (const url of authorities) {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        grant_type: 'client_credentials',
+        scope: 'https://api.botframework.com/.default',
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && data.access_token) {
+      botFwCached = { token: data.access_token, expires: Date.now() + (data.expires_in || 3600) * 1000 };
+      return botFwCached.token;
+    }
+    lastErr = data.error_description || data.error || `Teams bot sign-in failed (${res.status})`;
+  }
+  throw new Error(lastErr);
 }
 
 function teamsServiceUrl() {
@@ -196,15 +209,38 @@ function openClawSqlitePaths() {
   ];
 }
 
+/**
+ * Resolve an existing Sara 1:1 conversation for a manager.
+ * Match ONLY by AAD object id or exact email — never by display-name fuzzy match
+ * (that previously routed employee leave reminders to the wrong person, e.g. CEO).
+ */
 async function findExistingTeamsConversation({ aadObjectId, name, email }) {
   const { execFileSync } = await import('node:child_process');
-  const nameNeedle = (name || '').toLowerCase();
-  const emailNeedle = (email || '').toLowerCase();
-  const idNeedle = (aadObjectId || '').toLowerCase();
+  const emailNeedle = (email || '').toLowerCase().trim();
+  const idNeedle = (aadObjectId || '').toLowerCase().trim();
+  if (!idNeedle && !emailNeedle) return null;
 
   for (const dbPath of openClawSqlitePaths()) {
     if (!existsSync(dbPath)) continue;
     try {
+      // Fast path: conversations table keyed by peer AAD id (OpenClaw Sara state).
+      if (idNeedle) {
+        const peerSql =
+          `SELECT delivery_target FROM conversations WHERE lower(peer_id) = '${idNeedle.replace(/'/g, "''")}' ` +
+          `OR lower(native_direct_user_id) = '${idNeedle.replace(/'/g, "''")}' LIMIT 1;`;
+        const peerOut = execFileSync('sqlite3', [dbPath, peerSql], {
+          encoding: 'utf8',
+          timeout: 3000,
+        }).trim();
+        if (peerOut && peerOut.startsWith('conversation:')) {
+          return {
+            convId: peerOut.replace('conversation:', ''),
+            name: name || null,
+            aadObjectId,
+          };
+        }
+      }
+
       const sql =
         "SELECT event_json FROM transcript_events WHERE event_json LIKE '%senderName%' ORDER BY seq DESC LIMIT 200;";
       const out = execFileSync('sqlite3', [dbPath, sql], { encoding: 'utf8', timeout: 5000 });
@@ -217,18 +253,13 @@ async function findExistingTeamsConversation({ aadObjectId, name, email }) {
           continue;
         }
         const oc = d?.message?.__openclaw || {};
-        const sName = String(oc.senderName || '').toLowerCase();
         const sId = String(oc.senderId || '').toLowerCase();
         const sEmail = String(oc.senderEmail || oc.email || '').toLowerCase();
         const ref = oc.transport?.conversationRef;
+        // Exact identity only — no name / partial-token matching.
         const match =
           (idNeedle && sId && sId === idNeedle) ||
-          (emailNeedle && sEmail && sEmail === emailNeedle) ||
-          (nameNeedle &&
-            sName &&
-            (sName.includes(nameNeedle) ||
-              nameNeedle.includes(sName) ||
-              nameNeedle.split(/\s+/).some((t) => t.length > 2 && sName.includes(t))));
+          (emailNeedle && sEmail && sEmail === emailNeedle);
         if (!match || !ref) continue;
 
         const convSql = `SELECT delivery_target FROM conversations WHERE conversation_id = '${String(ref).replace(/'/g, "''")}';`;
@@ -256,26 +287,32 @@ async function createTeamsPersonalConversation({ aadObjectId, name }) {
   const serviceUrl = teamsServiceUrl();
   const appId = MS_APP_ID();
   const tenantId = MS_TENANT_ID();
-  const payload = {
-    isGroup: false,
-    bot: { id: `28:${appId}`, name: 'Sara' },
-    members: [{ id: aadObjectId, name: name || 'Manager', aadObjectId }],
-    tenantId,
-    channelData: { tenant: { id: tenantId } },
-  };
-  const res = await fetch(`${serviceUrl}/v3/conversations`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(payload),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.error?.message || data.message || `Could not open Sara chat with manager (${res.status})`);
+  const memberVariants = [
+    { id: aadObjectId, name: name || 'Manager', aadObjectId },
+    { id: `29:${aadObjectId}`, name: name || 'Manager' },
+  ];
+  let lastErr = `Could not open Sara chat with manager`;
+  for (const member of memberVariants) {
+    const payload = {
+      isGroup: false,
+      bot: { id: `28:${appId}`, name: 'Sara' },
+      members: [member],
+      tenantId,
+      channelData: { tenant: { id: tenantId } },
+    };
+    const res = await fetch(`${serviceUrl}/v3/conversations`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) return data.id || data.conversationId;
+    lastErr = data.error?.message || data.message || `Could not open Sara chat with manager (${res.status})`;
   }
-  return data.id || data.conversationId;
+  throw new Error(lastErr);
 }
 
 async function postTeamsActivity(conversationId, text) {
@@ -323,35 +360,41 @@ async function notifyManagerOfLeave({ employee, leaveType, summary, reason }) {
     (employee.managerEmail || (String(employee.manager || '').includes('@') ? employee.manager : '') || '')
       .toLowerCase()
       .trim() || null;
-  const managerName = employee.managerName || (!managerEmail ? employee.manager : null) || null;
+  const managerName = employee.managerName || null;
 
-  if (!managerEmail && !managerName) {
-    return { notified: false, manager: null, error: 'No reporting manager on the employee record in Zoho.' };
+  // Prefer Zoho Reporting_To email — display-name-only lookup can hit the wrong Entra user.
+  if (!managerEmail) {
+    return {
+      notified: false,
+      manager: managerName ? { name: managerName, email: null } : null,
+      error: managerName
+        ? `Zoho has reporting manager "${managerName}" but no manager email (Reporting_To.MailID). Cannot safely route the Sara reminder.`
+        : 'No reporting manager on the employee record in Zoho.',
+    };
   }
 
   try {
-    let managerUser = null;
-    if (managerEmail) managerUser = await findGraphUserByEmail(managerEmail);
-    if (!managerUser && managerName) managerUser = await findGraphUserByDisplayName(managerName);
+    const managerUser = await findGraphUserByEmail(managerEmail);
     if (!managerUser?.aadObjectId) {
       return {
         notified: false,
         manager: { name: managerName, email: managerEmail },
-        error: 'Could not find the reporting manager in Microsoft Entra / Teams.',
+        error: `Could not find reporting manager ${managerEmail} in Microsoft Entra / Teams.`,
       };
     }
 
+    // Prefer opening a conversation for this AAD id. Reuse existing only on exact AAD/email match.
     let convId = null;
     const existing = await findExistingTeamsConversation({
       aadObjectId: managerUser.aadObjectId,
       name: managerUser.name,
-      email: managerUser.email,
+      email: managerUser.email || managerEmail,
     });
     if (existing?.convId) convId = existing.convId;
     if (!convId) {
       convId = await createTeamsPersonalConversation({
         aadObjectId: managerUser.aadObjectId,
-        name: managerUser.name,
+        name: managerUser.name || managerName || 'Manager',
       });
     }
 
@@ -673,6 +716,38 @@ function dedupeLeaves(leaves) {
 }
 
 /**
+ * Keep only leaves that clearly belong to this employee.
+ * CRITICAL: never keep rows with missing employee_id — that leaked other
+ * people's leaves when Zoho omit Employee.ID on some tracker records.
+ */
+function leaveBelongsToEmployee(leave, employee) {
+  if (!leave || !employee) return false;
+  const recordId = employee.recordId != null ? String(employee.recordId) : null;
+  const empCode = employee.employeeId != null ? String(employee.employeeId) : null;
+  const email = employee.email ? String(employee.email).toLowerCase() : null;
+  const name = employee.name ? String(employee.name).trim().toLowerCase() : null;
+
+  const leaveEmpId = leave.employee_id != null ? String(leave.employee_id).trim() : '';
+  if (leaveEmpId) {
+    if (recordId && leaveEmpId === recordId) return true;
+    if (empCode && leaveEmpId === empCode) return true;
+    return false;
+  }
+
+  // No employee_id on the record — require a strong name/email match only.
+  const leaveEmpLabel = leave.employee != null ? String(leave.employee).trim().toLowerCase() : '';
+  if (!leaveEmpLabel) return false;
+  if (email && (leaveEmpLabel === email || leaveEmpLabel.includes(email))) return true;
+  if (name && leaveEmpLabel === name) return true;
+  if (empCode && leaveEmpLabel.includes(empCode.toLowerCase())) return true;
+  return false;
+}
+
+function filterLeavesForEmployee(leaves, employee) {
+  return (leaves || []).filter((l) => leaveBelongsToEmployee(l, employee));
+}
+
+/**
  * Teams message body — normal chat font (NOT a code fence).
  * Avoid markdown ordered/unordered lists; use (1) lines + **bold** labels only.
  */
@@ -680,14 +755,15 @@ function formatLeavesForTeams(leaves) {
   if (!leaves.length) {
     return 'No Pending/Approved leaves found in this date window.';
   }
+  // Use "1)" not "1." / "-" / "•" — Teams markdown list parser glues those and misreads leave types.
   const lines = ['**Your leaves**', ''];
   leaves.forEach((leave, i) => {
     const type = leave.leave_type || 'Leave';
     const from = leave.from || '?';
     const to = leave.to && leave.to !== leave.from ? ` → ${leave.to}` : '';
     const status = leave.status || 'status?';
-    lines.push(`(${i + 1}) **${type}** · ${from}${to} · ${status}`);
-    if (leave.reason) lines.push(`**Reason:** ${leave.reason}`);
+    lines.push(`${i + 1}) **${type}** · ${from}${to} · ${status}`);
+    if (leave.reason) lines.push(`   Reason: ${leave.reason}`);
     lines.push('');
   });
   return lines.join('\n').trimEnd();
@@ -707,7 +783,7 @@ function formatLeaveTypesForTeams(types) {
             ? t.available
             : null;
     const balText = bal != null ? ` · balance ${bal}` : '';
-    lines.push(`(${i + 1}) **${name}**${balText}`);
+    lines.push(`${i + 1}) **${name}**${balText}`);
   });
   return lines.join('\n');
 }
@@ -770,23 +846,25 @@ async function listLeavesViaTracker({ employee, fromIso, toIso, statuses }) {
       const data = await zohoLeaveTracker('/leaves/records', { method: 'GET', query });
       const recordsObj = data?.records || {};
       const batch = Object.entries(recordsObj).map(([id, rec]) => normalizeLeaveRecord(id, rec, 'leavetracker'));
-      const mine = batch.filter(
-        (l) =>
-          !l.employee_id ||
-          l.employee_id === String(employee.recordId) ||
-          (employee.employeeId && String(l.employee || '').includes(String(employee.employeeId)))
-      );
-      attempts.push({ employee: 'ALL→filter', count: mine.length, org_count: batch.length });
+      const mine = filterLeavesForEmployee(batch, employee);
+      attempts.push({
+        employee: 'ALL→filter',
+        count: mine.length,
+        org_count: batch.length,
+        dropped_unowned: batch.length - mine.length,
+      });
       leaves = mine;
     } catch (err) {
       attempts.push({ employee: 'ALL→filter', error: err.message || String(err) });
     }
   }
 
-  const mine = leaves.filter(
-    (l) => !l.employee_id || l.employee_id === String(employee.recordId) || l.employee_id === String(employee.employeeId)
-  );
-  return { leaves: dedupeLeaves(mine), attempts };
+  const mine = filterLeavesForEmployee(leaves, employee);
+  return {
+    leaves: dedupeLeaves(mine),
+    attempts,
+    dropped_unowned: leaves.length - mine.length,
+  };
 }
 
 async function listLeavesViaForms({ employee, fromIso, toIso }) {
@@ -878,7 +956,8 @@ async function listLeavesViaForms({ employee, fromIso, toIso }) {
     }
   }
 
-  return { leaves: dedupeLeaves(collected), attempts };
+  // Forms APIs are supposed to be emp-scoped, but still drop unowned rows.
+  return { leaves: dedupeLeaves(filterLeavesForEmployee(collected, employee)), attempts };
 }
 
 async function listLeaves({ email, from, to, status }) {
@@ -894,7 +973,10 @@ async function listLeaves({ email, from, to, status }) {
     : ['PENDING', 'APPROVED'];
 
   const tracker = await listLeavesViaTracker({ employee, fromIso, toIso, statuses });
-  let leaves = filterLeavesForWindow(tracker.leaves, fromIso, toIso, statuses);
+  let leaves = filterLeavesForEmployee(
+    filterLeavesForWindow(tracker.leaves, fromIso, toIso, statuses),
+    employee
+  );
   let source = 'leavetracker';
   let forms = null;
 
@@ -902,7 +984,10 @@ async function listLeaves({ email, from, to, status }) {
   // (known Zoho quirk: conflict on apply while v2 list is empty for the same employee).
   if (!leaves.length) {
     forms = await listLeavesViaForms({ employee, fromIso, toIso });
-    leaves = filterLeavesForWindow(forms.leaves, fromIso, toIso, status ? statuses : null);
+    leaves = filterLeavesForEmployee(
+      filterLeavesForWindow(forms.leaves, fromIso, toIso, status ? statuses : null),
+      employee
+    );
     if (leaves.length) source = 'forms';
   }
 
@@ -915,6 +1000,7 @@ async function listLeaves({ email, from, to, status }) {
     leaves,
     debug: {
       tracker_attempts: tracker.attempts,
+      tracker_dropped_unowned: tracker.dropped_unowned || 0,
       forms_attempts: forms?.attempts || null,
     },
   };
@@ -961,10 +1047,17 @@ async function cancelLeaveRecord({ leaveId, reason }) {
 function matchLeaveType(types, leaveTypeName) {
   if (!leaveTypeName) return null;
   const want = leaveTypeName.toLowerCase().trim();
-  return (
+  const exact =
     types.find((t) => t.name?.toLowerCase() === want) ||
-    types.find((t) => t.name?.toLowerCase().includes(want) || want.includes(t.name?.toLowerCase()))
-  );
+    types.find((t) => t.name?.toLowerCase().includes(want) || want.includes(t.name?.toLowerCase()));
+  if (exact) return exact;
+
+  // GOAI Zoho has no "Casual Leave" — map common casual phrasing → Privilege Leave.
+  const casualAliases = new Set(['casual', 'casual leave', 'cl', 'casual leave (cl)']);
+  if (casualAliases.has(want)) {
+    return types.find((t) => /privilege/i.test(t.name || '')) || null;
+  }
+  return null;
 }
 
 async function buildLeavePlan({ email, leaveType, from, to, halfDay, reason }) {
@@ -1004,7 +1097,7 @@ async function buildLeavePlan({ email, leaveType, from, to, halfDay, reason }) {
     summary,
     confirmation_text: `Please confirm, ${employee.name || email}:\n\n**${type.name}** on **${summary}**${
       reason ? `\nReason: ${reason}` : ''
-    }\n\nReply **yes** to apply or **no** to cancel.`,
+    }\n\nReply **yes** to apply or **no** to stop (nothing will be submitted).`,
   };
 }
 
@@ -1022,6 +1115,16 @@ const COMMANDS = [
   'help',
 ];
 
+function requireUserConfirmation(values, actionLabel) {
+  const raw = String(values.confirmed || '').trim().toLowerCase();
+  if (['yes', 'y', 'true', '1', 'confirm'].includes(raw)) return;
+  fail(
+    `Refusing ${actionLabel}: missing --confirmed yes. ` +
+      `Show preview to the employee first; only after they reply yes, re-run with --confirmed yes. ` +
+      `Never invent that cancel/apply is unsupported.`
+  );
+}
+
 function printHelp() {
   console.log(`Sara Zoho Leave tool
 
@@ -1033,11 +1136,12 @@ Usage:
   node leave_tool.js list-leaves --email <email> [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--status PENDING|APPROVED]
       (default window: today-14d → today+6m; uses leave-tracker then forms fallback)
   node leave_tool.js preview-leave --email <email> --leave-type <name> --from YYYY-MM-DD [--to YYYY-MM-DD] [--half-day first|second] [--reason ...]
-  node leave_tool.js apply-leave  --email <email> --leave-type <name> --from YYYY-MM-DD [--to YYYY-MM-DD] [--half-day first|second] [--reason ...]
+  node leave_tool.js apply-leave  --email <email> --leave-type <name> --from YYYY-MM-DD [--to YYYY-MM-DD] [--half-day first|second] [--reason ...] --confirmed yes
   node leave_tool.js preview-cancel --email <email> --leave-id <zohoLeaveId> [--from YYYY-MM-DD] [--to YYYY-MM-DD]
-  node leave_tool.js cancel-leave --email <email> --leave-id <zohoLeaveId> [--reason ...] [--from YYYY-MM-DD] [--to YYYY-MM-DD]
+  node leave_tool.js cancel-leave --email <email> --leave-id <zohoLeaveId> [--reason ...] [--from YYYY-MM-DD] [--to YYYY-MM-DD] --confirmed yes
 
-apply-leave / cancel-leave change Zoho. Call only after the employee says yes.
+apply-leave / cancel-leave REQUIRE --confirmed yes (only after the employee says yes in Teams).
+Cancel IS fully supported via cancel-leave — never claim otherwise.
 `);
 }
 
@@ -1064,6 +1168,7 @@ async function main() {
       reason: { type: 'string' },
       'leave-id': { type: 'string' },
       status: { type: 'string' },
+      confirmed: { type: 'string' },
     },
     allowPositionals: false,
   });
@@ -1111,7 +1216,7 @@ async function main() {
         leave_types,
         teams_message: formatLeaveTypesForTeams(leave_types),
         agent_instruction:
-          'Paste teams_message as normal chat text (verbatim). NEVER wrap it in ``` code fences (that makes monospace). Do not rebuild as 1. / - / • lists.',
+          'Paste teams_message as normal chat text (verbatim). NEVER wrap it in ``` code fences (that makes monospace). Do not rebuild — keep the CLI 1) 2) numbering.',
       });
       return;
     }
@@ -1135,10 +1240,10 @@ async function main() {
         count: result.leaves.length,
         teams_message: formatLeavesForTeams(result.leaves),
         agent_instruction:
-          'Paste teams_message as normal chat text (verbatim, keep blank lines). NEVER wrap in ``` code fences (monospace). Do NOT rebuild with 1. / - / • lists — Teams glues them and users misread leave types.',
+          'Paste teams_message as normal chat text (verbatim, keep blank lines). NEVER wrap in ``` code fences (monospace). Do NOT rebuild — keep the CLI 1) 2) numbering (Teams glues markdown 1. / - / • lists).',
         hint: result.leaves.length
-          ? 'Ask which leave to cancel, then run preview-cancel with --leave-id, then cancel-leave only after yes.'
-          : 'No matching Pending/Approved leaves in this date range. If apply just reported a conflict, say you could not find a cancellable request in Zoho via list-leaves — do not invent one.',
+          ? 'Ask which leave to cancel, then run preview-cancel with --leave-id, then cancel-leave ... --confirmed yes only after the user says yes. Cancel IS supported — never claim otherwise.'
+          : 'No matching Pending/Approved leaves in this date range. If apply just reported a conflict, say you could not find a cancellable request in Zoho via list-leaves — do not invent one. Never say cancel is unsupported.',
       };
       // Help diagnose Zoho quirks when the list is unexpectedly empty.
       if (!result.leaves.length) payload.debug = result.debug;
@@ -1171,7 +1276,9 @@ async function main() {
           `**${leave.leave_type}** (${leave.status}) from **${leave.from}** to **${leave.to}**\n` +
           `Leave ID: ${leave.id}\n\n` +
           `Reply **yes** to cancel this leave in Zoho, or **no** to keep it.`,
-        note: 'Nothing was cancelled yet. Only run cancel-leave after the user says yes.',
+        note: 'Nothing was cancelled yet. Only after the user says yes, run cancel-leave with --confirmed yes.',
+        next_command_example:
+          `node skills/zoho-leave/leave_tool.js cancel-leave --email "${values.email}" --leave-id "${leave.id}" --confirmed yes`,
       });
       return;
     }
@@ -1179,6 +1286,7 @@ async function main() {
     if (command === 'cancel-leave') {
       if (!values.email) fail('Missing --email');
       if (!values['leave-id']) fail('Missing --leave-id');
+      requireUserConfirmation(values, 'cancel-leave');
       const listed = await listLeaves({
         email: values.email,
         from: values.from,
@@ -1203,6 +1311,9 @@ async function main() {
     }
 
     if (command === 'preview-leave' || command === 'apply-leave') {
+      // Hard gate before any Zoho mutation / network for apply.
+      if (command === 'apply-leave') requireUserConfirmation(values, 'apply-leave');
+
       const plan = await buildLeavePlan({
         email: values.email,
         leaveType: values['leave-type'],
@@ -1224,7 +1335,12 @@ async function main() {
           reason: plan.reason,
           summary: plan.summary,
           confirmation_text: plan.confirmation_text,
-          note: 'Nothing was submitted. Ask the user yes/no, then run apply-leave only on yes.',
+          note: 'Nothing was submitted. Ask the user yes/no, then run apply-leave with --confirmed yes only after yes.',
+          next_command_example:
+            `node skills/zoho-leave/leave_tool.js apply-leave --email "${values.email}" --leave-type "${plan.type.name}" --from ${plan.from} --to ${plan.to}` +
+            (plan.halfDay ? ` --half-day ${plan.halfDay}` : '') +
+            (plan.reason ? ` --reason ${JSON.stringify(plan.reason)}` : '') +
+            ` --confirmed yes`,
         });
         return;
       }
@@ -1247,9 +1363,15 @@ async function main() {
         });
         const managerLabel =
           notify.manager?.name || notify.manager?.email || plan.employee.managerName || 'your reporting manager';
+        const softHint = notify.notified
+          ? null
+          : 'Zoho approval still works for the manager even if the Sara chat reminder failed. Do not invent that a Teams reminder was sent.';
         const message = notify.notified
           ? `Done. ${plan.type.name} for ${plan.summary} was submitted in Zoho People for approval. A reminder was also sent to ${managerLabel} in their Sara chat.`
-          : `Done. ${plan.type.name} for ${plan.summary} was submitted in Zoho People and sent to ${managerLabel} for approval. (Could not deliver a Sara chat reminder${notify.error ? `: ${notify.error}` : ''}.)`;
+          : `Done. ${plan.type.name} for ${plan.summary} was submitted in Zoho People and sent to ${managerLabel} for approval in Zoho.` +
+            (notify.error
+              ? ` (Sara chat reminder could not be delivered: ${notify.error}. Approval still happens in Zoho.)`
+              : ' (Sara chat reminder could not be delivered; approval still happens in Zoho.)');
 
         ok({
           command,
@@ -1261,6 +1383,7 @@ async function main() {
           manager_notified: notify.notified,
           manager: notify.manager,
           manager_notify_error: notify.notified ? undefined : notify.error || null,
+          agent_instruction: softHint || undefined,
           message,
         });
       } else {

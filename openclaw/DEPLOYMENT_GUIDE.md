@@ -131,3 +131,6 @@ Laptop + `docker compose` + ngrok remains fine for **local testing only**.
 - Do not reuse unrelated Teams App IDs / tenant IDs from other bots.
 - Do not hardcode teammate conversation directories.
 - Sara must **preview + confirm** before `apply-leave`.
+- `openclaw.json` sets `session.dmScope: "per-channel-peer"` so each Teams DM user gets an isolated session (never share `agent:main:main` across employees).
+- `MSTEAMS_APP_PASSWORD` must be set in `openclaw/.env` (entrypoint refuses to start if empty).
+- On every container start, entrypoint runs `openclaw doctor --fix` to clear held agent DB / missing deletion-journal warnings.

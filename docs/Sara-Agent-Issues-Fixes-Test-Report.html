@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sara Leave Agent — Issues, Fixes &amp; Test Report</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --ink: #0a1020;
+      --muted: #5b6472;
+      --line: #d0d7de;
+      --pass: #1b7f4e;
+      --soft: #eef2f6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 32px 20px 64px; }
+    header {
+      background: var(--ink);
+      color: #fff;
+      border-radius: 12px;
+      padding: 28px 28px 24px;
+      margin-bottom: 24px;
+    }
+    header h1 { margin: 0 0 8px; font-size: 1.6rem; }
+    header p { margin: 0; color: #c9d1d9; }
+    .meta { margin-top: 14px; font-size: 0.92rem; color: #adb5bd; }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin: 20px 0 28px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .card .k { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .card .v { font-size: 1.25rem; font-weight: 700; margin-top: 4px; }
+    .card .s { font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
+    h2 {
+      font-size: 1.2rem;
+      margin: 28px 0 12px;
+      padding-bottom: 6px;
+      border-bottom: 2px solid var(--ink);
+    }
+    h3 { font-size: 1.02rem; margin: 0 0 8px; }
+    section.panel, article.issue {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 16px 18px;
+      margin-bottom: 12px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .badge.pass, .badge.fixed { background: #dafbe1; color: var(--pass); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+    th { background: var(--soft); font-size: 0.78rem; text-transform: uppercase; color: var(--muted); }
+    tr:last-child td { border-bottom: none; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.86em;
+      background: var(--soft);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    pre.sample {
+      background: #0a1020;
+      color: #e6edf3;
+      padding: 14px 16px;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-size: 0.88rem;
+    }
+    .note {
+      background: #fff8c5;
+      border: 1px solid #d4a72c;
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 0.92rem;
+      margin: 12px 0;
+    }
+    .muted { color: var(--muted); font-size: 0.92rem; }
+    footer { margin-top: 28px; color: var(--muted); font-size: 0.88rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Sara Leave Agent</h1>
+      <p>Issues Found · How We Fixed Them · Test Results</p>
+      <div class="meta">
+        Updated: <strong>16 December 2026</strong> · Full earlier Critical / Medium / Low detail <strong>plus</strong> your five reported issues<br />
+        Companion PDF: <code>docs/Sara-Agent-Issues-Fixes-Test-Report.pdf</code>
+      </div>
+    </header>
+
+    <div class="cards">
+      <div class="card"><div class="k">Your issues 1–5</div><div class="v">5</div><div class="s">Fixed</div></div>
+      <div class="card"><div class="k">Critical</div><div class="v">4</div><div class="s">Fixed</div></div>
+      <div class="card"><div class="k">Medium</div><div class="v">5</div><div class="s">Fixed</div></div>
+      <div class="card"><div class="k">Low / historical</div><div class="v">3</div><div class="s">Fixed</div></div>
+      <div class="card"><div class="k">Host tests</div><div class="v" style="color:var(--pass)">22/22</div><div class="s">PASS</div></div>
+      <div class="card"><div class="k">Teams zip</div><div class="v">1.0.6</div><div class="s">sara-app-prod.zip</div></div>
+    </div>
+
+    <h2>0. Your five reported issues (Dec 16 focus)</h2>
+
+    <article class="issue">
+      <h3>1. Other people’s leave history <span class="badge fixed">FIXED</span></h3>
+      <p><strong>What was wrong:</strong> People who tested saw everyone else’s leave history together, not only their own.</p>
+      <p><strong>How we fixed it:</strong> Set OpenClaw <code>session.dmScope</code> to <code>per-channel-peer</code> so each Teams DM user gets a separate session. Hardened <code>leave_tool.js</code> with <code>leaveBelongsToEmployee</code> / <code>filterLeavesForEmployee</code> so only the current employee’s leaves are kept. Sara must always identify the sender with whoami / resolve-me.</p>
+      <p class="muted">Verified: C1, C2, LIVE_list_leaves PASS</p>
+    </article>
+
+    <article class="issue">
+      <h3>2. Welcome template about drafting email <span class="badge fixed">FIXED</span></h3>
+      <p><strong>What was wrong:</strong> After installing, some users got OpenClaw’s default welcome card (“Help me draft an email”, “Summarize my last meeting”) instead of leave help.</p>
+      <p><strong>How we fixed it:</strong> Set <code>channels.msteams.promptStarters</code> to leave-only: help, leave types, my leaves. Tightened IDENTITY / SOUL / AGENTS / USER so Sara refuses email drafting and other non-leave work. Existing chats keep the old card until reopen/reinstall.</p>
+      <p class="muted">Verified: C5_prompt_starters PASS</p>
+    </article>
+
+    <article class="issue">
+      <h3>3. Casual leave and Half day leave in View prompts <span class="badge fixed">FIXED</span></h3>
+      <p><strong>What was wrong:</strong> Teams “View prompts” listed Casual Leave and Half day leave, which confused people (no Casual type in Zoho; half-day is a modifier, not a leave type).</p>
+      <p><strong>How we fixed it:</strong> Removed Casual and Half day from the Teams manifest command list. Bumped to <strong>v1.0.6</strong> and rebuilt <code>teams-app/sara-app-prod.zip</code>. Half-day still works in natural language (e.g. “sick leave tomorrow, first half”).</p>
+      <p class="muted">Verified: M2_manifest PASS (host)</p>
+    </article>
+
+    <article class="issue">
+      <h3>4. Need numbering on leave lists <span class="badge fixed">FIXED</span></h3>
+      <p><strong>What was wrong:</strong> Users wanted clear numbering when Sara shows leaves. Earlier markdown <code>1.</code> / <code>-</code> / <code>•</code> got glued in Teams.</p>
+      <p><strong>How we fixed it:</strong> CLI <code>teams_message</code> now uses Teams-safe <strong>1) 2) 3)</strong> numbering. Prompts tell Sara to paste verbatim.</p>
+      <pre class="sample">**Your leaves**
+
+1) **Sick Leave** · 07-Dec-2026 · Approved
+   Reason: Fever
+
+2) **Privilege Leave** · 20-Dec-2026 → 21-Dec-2026 · Pending</pre>
+      <p class="muted">Verified: M3_list_prompts PASS + format unit check</p>
+    </article>
+
+    <article class="issue">
+      <h3>5. Manager reminders went to the CEO <span class="badge fixed">FIXED</span></h3>
+      <p><strong>What was wrong:</strong> When other employees applied leave, Sara chat reminders also went to the CEO instead of their own reporting manager.</p>
+      <p><strong>How we fixed it:</strong> Route reminders only via Zoho <strong>Reporting_To.MailID</strong> → Microsoft Graph email → AAD. Removed fuzzy display-name conversation matching. Soft-fail if manager email is missing; Zoho approval still works.</p>
+      <div class="note"><strong>Note:</strong> Zoho must have correct <code>Reporting_To.MailID</code> on each employee.</div>
+      <p class="muted">Verified: M5_manager_reminder PASS</p>
+    </article>
+
+    <h2>1. Critical issues (serious) — full detail</h2>
+    <p class="muted">These could leak private leave data, mix two people’s chats, or stop Sara from replying in Teams.</p>
+
+    <article class="issue">
+      <h3>1. Shared chat memory <span class="badge fixed">FIXED</span></h3>
+      <p><strong>What was wrong:</strong> Dayana and Harsha were sharing the same Sara conversation brain. One person’s leave talk could mix with the other’s.</p>
+      <p><strong>How we fixed it:</strong> Set OpenClaw <code>session.dmScope</code> to <code>per-channel-peer</code> so each Teams DM user gets a separate session. Also told Sara to always identify the current sender with whoami / resolve-me.</p>
+    </article>
+    <article class="issue">
+      <h3>2. Wrong leave list (other people’s leaves) <span class="badge fixed">FIXED</span></h3>
+      <p><strong>What was wrong:</strong> When asking “my leaves,” Sara could show another employee’s leave if Zoho omitted employee id on a row.</p>
+      <p><strong>How we fixed it:</strong> Hardened <code>leave_tool.js</code>: only keep leaves that clearly belong to that employee. Rows without a matching owner are dropped.</p>
+    </article>
+    <article class="issue">
+      <h3>3. Teams replies failing <span class="badge fixed">FIXED</span></h3>
+      <p><strong>What was wrong:</strong> Sara sometimes could not send replies. Root cause: <code>MSTEAMS_APP_PASSWORD</code> in <code>openclaw/.env</code> was empty.</p>
+      <p><strong>How we fixed it:</strong> Copied the secret from the parent <code>.env</code> clientSecret, made appId come from env, and made Docker entrypoint refuse to start if Teams password/id/tenant are missing.</p>
+    </article>
+    <article class="issue">
+      <h3>4. Unhealthy agent database warnings <span class="badge fixed">FIXED</span></h3>
+      <p><strong>What was wrong:</strong> Logs showed “Held agent database / deletion journal unavailable,” which made maintenance noisy and less stable.</p>
+      <p><strong>How we fixed it:</strong> Entrypoint now always runs <code>openclaw doctor --fix</code>, fixes folder permissions, and clears stale reindex-lock files before gateway start.</p>
+    </article>
+
+    <h2>2. Medium issues (confusing / unreliable) — full detail</h2>
+    <p class="muted">These did not always break leave submit, but they confused users or made Sara less reliable.</p>
+
+    <article class="issue">
+      <h3>1. Confusing yes/no wording <span class="badge fixed">FIXED</span></h3>
+      <p><strong>What was wrong:</strong> After a leave preview, Sara said “reply no to cancel,” which sounded like cancelling an existing leave.</p>
+      <p><strong>How we fixed it:</strong> Changed CLI confirmation text to: “Reply yes to apply or no to stop (nothing will be submitted).”</p>
+    </article>
+    <article class="issue">
+      <h3>2. Casual Leave mismatch <span class="badge fixed">FIXED</span></h3>
+      <p><strong>What was wrong:</strong> Teams suggested “casual leave,” but company Zoho types are Privilege / Sick / etc. No Casual Leave.</p>
+      <p><strong>How we fixed it:</strong> Updated Teams manifest (removed casual commands; now v1.0.6). CLI maps “casual” → Privilege Leave. Updated help examples.</p>
+    </article>
+    <article class="issue">
+      <h3>3. Ugly / glued numbered lists (updated Dec 16) <span class="badge fixed">FIXED</span></h3>
+      <p><strong>What was wrong:</strong> Sara rebuilt leave lists as markdown 1. 2. 3. / bullets in Teams, which glued lines. Users still wanted clear numbering.</p>
+      <p><strong>How we fixed it:</strong> CLI now emits Teams-safe <strong>1) 2) 3)</strong> lines in <code>teams_message</code>. Prompts: paste verbatim; do not rebuild with markdown 1. / - / •.</p>
+    </article>
+    <article class="issue">
+      <h3>4. Stuck repeating the same command <span class="badge fixed">FIXED</span></h3>
+      <p><strong>What was wrong:</strong> Sara sometimes ran the same shell command about 20 times until the turn aborted.</p>
+      <p><strong>How we fixed it:</strong> Prompt rule: never run the identical shell command more than twice; then stop and explain once.</p>
+    </article>
+    <article class="issue">
+      <h3>5. Manager reminder sometimes fails / wrong person (updated Dec 16) <span class="badge fixed">FIXED</span></h3>
+      <p><strong>What was wrong:</strong> Leave still went to Zoho, but Sara could not always ping the manager — and fuzzy name matching could route the reminder to the wrong person (e.g. CEO).</p>
+      <p><strong>How we fixed it:</strong> Improved Bot Framework token, retry member id formats, soft-fail message (Zoho approval still works), and email/AAD-only manager routing with no fuzzy name match.</p>
+    </article>
+
+    <h2>3. Low / historical issues — full detail</h2>
+    <p class="muted">These were mostly Dec 9 problems. We locked them down so they cannot come back.</p>
+
+    <article class="issue">
+      <h3>1. Wrong tool calls (zoho-leave.* / dispatch_action) <span class="badge fixed">FIXED</span></h3>
+      <p><strong>What was wrong:</strong> Earlier Sara tried fake tools that do not exist and got “Unknown tool id.”</p>
+      <p><strong>How we fixed it:</strong> Stronger bans in AGENTS / USER / SOUL / IDENTITY / SKILL. If Unknown tool id happens: use shell CLI once; never tell the user Zoho is down.</p>
+    </article>
+    <article class="issue">
+      <h3>2. False “I cannot cancel” <span class="badge fixed">FIXED</span></h3>
+      <p><strong>What was wrong:</strong> Sara sometimes said cancel was unsupported or a system limitation. Cancel actually works.</p>
+      <p><strong>How we fixed it:</strong> Forbidden those phrases in prompts. Cancel flow: list-leaves → preview-cancel → cancel-leave --confirmed yes.</p>
+    </article>
+    <article class="issue">
+      <h3>3. Apply / cancel without a clear yes <span class="badge fixed">FIXED</span></h3>
+      <p><strong>What was wrong:</strong> Risk of submitting or cancelling before the user confirms.</p>
+      <p><strong>How we fixed it:</strong> Hard CLI gate: apply-leave and cancel-leave now require <code>--confirmed yes</code> or they refuse before touching Zoho.</p>
+    </article>
+
+    <h2>4. Automated test results after all fixes</h2>
+    <section class="panel">
+      <p>Suite: <code>openclaw/workspace/skills/zoho-leave/_regression_suite.js</code> · Probe: dayana.p@goai.solutions</p>
+      <p><strong>Host (16 Dec 2026):</strong> <span class="badge pass">22 PASS</span> · 0 FAIL · 0 SKIP (includes live Zoho).</p>
+      <table>
+        <thead><tr><th>Test</th><th>Result</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td>C1_session_dmScope</td><td><span class="badge pass">PASS</span></td><td>Each Teams user gets a separate Sara session</td></tr>
+          <tr><td>C2_leave_filter</td><td><span class="badge pass">PASS</span></td><td>Other people’s leave rows are filtered out</td></tr>
+          <tr><td>C3_teams_password</td><td><span class="badge pass">PASS</span></td><td>Teams password is set</td></tr>
+          <tr><td>C3_appId_from_env</td><td><span class="badge pass">PASS</span></td><td>App ID from environment</td></tr>
+          <tr><td>C4_entrypoint_doctor_password</td><td><span class="badge pass">PASS</span></td><td>Startup checks password + doctor</td></tr>
+          <tr><td>C5_prompt_starters</td><td><span class="badge pass">PASS</span></td><td>Leave-only welcome buttons</td></tr>
+          <tr><td>M1_confirm_copy / old</td><td><span class="badge pass">PASS</span></td><td>“no to stop”; old wording gone</td></tr>
+          <tr><td>M2_casual_map</td><td><span class="badge pass">PASS</span></td><td>Casual → Privilege Leave</td></tr>
+          <tr><td>M2_manifest</td><td><span class="badge pass">PASS</span></td><td>v1.0.6; no casual / half-day View prompts</td></tr>
+          <tr><td>M3_list_prompts</td><td><span class="badge pass">PASS</span></td><td>1) numbering; no markdown rebuild</td></tr>
+          <tr><td>M4_exec_loop</td><td><span class="badge pass">PASS</span></td><td>Max 2 identical retries</td></tr>
+          <tr><td>M5_manager_reminder</td><td><span class="badge pass">PASS</span></td><td>Email-only manager route + soft-fail</td></tr>
+          <tr><td>L1 / L2 / L3</td><td><span class="badge pass">PASS</span></td><td>Dispatch ban, cancel OK, confirm gate</td></tr>
+          <tr><td>LIVE_find_employee</td><td><span class="badge pass">PASS</span></td><td>Dayana P P resolved</td></tr>
+          <tr><td>LIVE_list_types</td><td><span class="badge pass">PASS</span></td><td>4 leave types</td></tr>
+          <tr><td>LIVE_list_leaves</td><td><span class="badge pass">PASS</span></td><td>Own leaves only</td></tr>
+          <tr><td>LIVE_preview_leave</td><td><span class="badge pass">PASS</span></td><td>Preview + stop wording</td></tr>
+          <tr><td>LIVE_casual_preview</td><td><span class="badge pass">PASS</span></td><td>Casual → Privilege</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <h2>5. What you should still do</h2>
+    <section class="panel">
+      <ol>
+        <li>Upload <code>teams-app/sara-app-prod.zip</code> (<strong>v1.0.6</strong>) in Teams Admin Center.</li>
+        <li>Confirm Zoho <strong>Reporting_To.MailID</strong> for each employee.</li>
+        <li>Teams smoke: help → leave types → my leaves → preview → reply <strong>no</strong> first.</li>
+        <li>Deploy Azure Container Apps for always-on (laptop not required).</li>
+        <li>Before company publish: rotate Teams secret if exposed; confirm privacy/terms URLs.</li>
+      </ol>
+    </section>
+
+    <footer>
+      End of report — Sara Leave Agent · GOAI · full old detail + new issues · 16 Dec 2026<br />
+      PDF: <code>docs/Sara-Agent-Issues-Fixes-Test-Report.pdf</code> (5 pages, matching content)
+    </footer>
+  </div>
+</body>
+</html>

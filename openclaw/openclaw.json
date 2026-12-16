@@ -8,6 +8,9 @@
       "token": "${OPENCLAW_GATEWAY_TOKEN}"
     }
   },
+  "session": {
+    "dmScope": "per-channel-peer"
+  },
   "plugins": {
     "entries": {
       "msteams": {
@@ -49,7 +52,7 @@
   "channels": {
     "msteams": {
       "enabled": true,
-      "appId": "4a0a0a25-f71c-41ae-b2a1-46b9843c0860",
+      "appId": "${MSTEAMS_APP_ID}",
       "appPassword": "${MSTEAMS_APP_PASSWORD}",
       "tenantId": "${MSTEAMS_TENANT_ID}",
       "legacyWebhook": {
@@ -66,6 +69,12 @@
       },
       "allowFrom": [
         "*"
+      ],
+      "welcomeCard": true,
+      "promptStarters": [
+        "help",
+        "leave types",
+        "my leaves"
       ]
     }
   },
