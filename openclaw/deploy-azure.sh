@@ -15,7 +15,9 @@ ACR_NAME="${AZ_ACR_NAME:-sarabotacr}"
 APP_NAME="${AZ_APP_NAME:-sara-bot}"
 ENV_NAME="${AZ_CONTAINERAPPS_ENV:-sara-env}"
 IMAGE_TAG="${AZ_IMAGE_TAG:-latest}"
-TARGET_PORT=3979
+# OpenClaw serves Teams webhook on the gateway HTTP port (/api/messages).
+# Azure ingress must match the listening port (not legacy 3979 alone).
+TARGET_PORT="${AZ_TARGET_PORT:-18790}"
 
 if [[ ! -f .env ]]; then
   echo "Missing $ROOT/.env — copy .env.example and fill secrets first."
@@ -61,8 +63,9 @@ fi
 az acr login --name "$ACR_NAME"
 
 IMAGE="$ACR_NAME.azurecr.io/sara-bot:$IMAGE_TAG"
-echo "==> Building & pushing $IMAGE"
-docker build -t "$IMAGE" .
+echo "==> Building & pushing $IMAGE (linux/amd64 for Azure Container Apps)"
+# Mac Apple Silicon builds arm64 by default; ACA needs amd64.
+docker build --platform linux/amd64 -t "$IMAGE" .
 docker push "$IMAGE"
 
 ACR_USER=$(az acr credential show --name "$ACR_NAME" --query username -o tsv)
@@ -91,6 +94,8 @@ ENV_VARS=(
   "MSTEAMS_WEBHOOK_PORT=$TARGET_PORT"
   "OPENCLAW_GATEWAY_TOKEN=$OPENCLAW_GATEWAY_TOKEN"
   "OPENCLAW_GATEWAY_PORT=${OPENCLAW_GATEWAY_PORT:-18790}"
+  # Doctor can take >1m on cold start and fails Azure startup probes; skip in ACA.
+  "OPENCLAW_SKIP_DOCTOR=${OPENCLAW_SKIP_DOCTOR:-1}"
   "ZOHO_DC=${ZOHO_DC:-zoho.in}"
   "ZOHO_CLIENT_ID=$ZOHO_CLIENT_ID"
   "ZOHO_CLIENT_SECRET=$ZOHO_CLIENT_SECRET"
